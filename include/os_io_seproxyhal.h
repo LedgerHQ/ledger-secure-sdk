@@ -290,7 +290,6 @@ void io_seproxyhal_se_reset(void);
 void io_seproxyhal_disable_io(void);
 void io_seproxyhal_enable_io(void);
 
-#ifdef HAVE_PIEZO_SOUND
 typedef enum tune_index_e {
     TUNE_RESERVED,
     TUNE_BOOT,
@@ -307,8 +306,6 @@ typedef enum tune_index_e {
 } tune_index_e;
 
 void io_seproxyhal_play_tune(tune_index_e tune_index);
-
-#endif  // HAVE_PIEZO_SOUND
 
 #ifdef HAVE_BLE
 void io_seph_ble_enable(unsigned char enable);
