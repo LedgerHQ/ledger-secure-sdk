@@ -39,7 +39,10 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+#ifndef HAVE_NBGL_DRAW_OBJ
+static void nbgl_redrawObject_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition);
 static void extendRefreshArea(nbgl_area_t *obj);
+#endif  // HAVE_NBGL_DRAW_OBJ
 
 /**********************
  *  STATIC VARIABLES
@@ -51,8 +54,9 @@ static nbgl_area_t refreshArea;
 static bool objDrawingDisabled;
 
 // boolean used to indicate a manual refresh area extension
+#ifndef HAVE_NBGL_DRAW_OBJ
 static bool objRefreshAreaDone;
-
+#endif
 /**********************
  *      VARIABLES
  **********************/
@@ -81,6 +85,8 @@ void  store_string_infos(const char *text, uint16_t nb_lines, uint16_t nb_pages,
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
+
+#ifndef HAVE_NBGL_DRAW_OBJ
 
 static void compute_relativePosition(nbgl_obj_t *obj, nbgl_obj_t *prevObj)
 {
@@ -1508,6 +1514,26 @@ static void extendRefreshArea(nbgl_area_t *area)
     }
 }
 
+#endif  // !HAVE_NBGL_DRAW_OBJ
+
+/**
+ * @brief This function redraws the given object and its children
+ *
+ * @param obj the object to redraw
+ * @param computePosition if set to true, means that the position of the object will be recomputed
+ * (needs prevObj if alignment on this object)
+ */
+void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
+{
+#ifdef HAVE_NBGL_DRAW_OBJ
+    (void) computePosition;
+    nbgl_draw_obj(obj);
+#else
+    nbgl_redrawObject_recurse(obj, NULL, computePosition);
+#endif
+}
+
+#ifndef HAVE_NBGL_DRAW_OBJ
 /**
  * @brief This function redraws the given object and its children (recursive version)
  *
@@ -1517,7 +1543,7 @@ static void extendRefreshArea(nbgl_area_t *area)
  * @param computePosition if set to true, means that the position of the object will be recomputed
  * (needs prevObj if alignment on this object)
  */
-void nbgl_redrawObject(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition)
+void nbgl_redrawObject_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition)
 {
     uint8_t i = 0;
     LOG_DEBUG(OBJ_LOGGER, "nbgl_redrawObject(): obj = %p\n", obj);
@@ -1535,7 +1561,7 @@ void nbgl_redrawObject(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePositio
                 nbgl_obj_t *current = container->children[i];
                 if (current != NULL) {
                     current->parent = (nbgl_obj_t *) container;
-                    nbgl_redrawObject(current, prev, true);
+                    nbgl_redrawObject_recurse(current, prev, true);
                     if (current->alignTo == NULL) {
                         prev = current;
                     }
@@ -1544,6 +1570,7 @@ void nbgl_redrawObject(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePositio
         }
     }
 }
+#endif  // !HAVE_NBGL_DRAW_OBJ
 
 /**
  * @brief This functions refreshes the actual screen on display with what has changed since the last

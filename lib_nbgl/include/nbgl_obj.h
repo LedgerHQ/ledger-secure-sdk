@@ -560,7 +560,7 @@ enum {
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
-void nbgl_redrawObject(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition);
+void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition);
 
 void nbgl_refresh(void);
 void nbgl_refreshSpecial(nbgl_refresh_mode_t mode);
@@ -583,6 +583,10 @@ uint8_t      nbgl_objPoolGetNbUsed(uint8_t layer);
 void         nbgl_containerPoolRelease(uint8_t layer);
 nbgl_obj_t **nbgl_containerPoolGet(uint8_t nbObjs, uint8_t layer);
 uint8_t      nbgl_containerPoolGetNbUsed(uint8_t layer);
+
+#ifdef HAVE_NBGL_DRAW_OBJ
+void nbgl_draw_obj(nbgl_obj_t *obj);
+#endif
 
 // for internal use
 void nbgl_objDrawKeyboard(nbgl_keyboard_t *kbd);

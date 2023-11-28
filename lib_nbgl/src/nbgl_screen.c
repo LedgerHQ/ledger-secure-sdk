@@ -75,7 +75,7 @@ void nbgl_screenRedraw(void)
 #endif  // TARGET_STAX
 
     nbgl_screen_reinit();
-    nbgl_redrawObject((nbgl_obj_t *) topOfStack, NULL, true);
+    nbgl_redrawObject((nbgl_obj_t *) topOfStack, true);
 }
 
 /**

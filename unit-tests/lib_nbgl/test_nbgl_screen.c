@@ -30,7 +30,7 @@ void nbgl_screen_reinit(void)
     return;
 }
 
-void nbgl_redrawObject(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition)
+void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
 {
     UNUSED(obj);
     UNUSED(prevObj);

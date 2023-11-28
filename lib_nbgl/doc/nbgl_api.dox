@@ -155,7 +155,7 @@ But if only a given object has been modified since the last redraw, for example 
 
 The only properties that should not have changed for this object are its dimensions and position.
 
-Except in some specific cases, the previousObj parameter of @ref nbgl_redrawObject() can be set to NULL and computeDimensions set to false.
+Except in some specific cases, the computeDimensions parameter of @ref nbgl_redrawObject() can be set to false.
 
 @subsection refresh Refreshing screen
 

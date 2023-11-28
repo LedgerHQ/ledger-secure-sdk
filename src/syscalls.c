@@ -212,7 +212,16 @@ void nbgl_screen_config_fast_mode(uint8_t fast_mode_setting)
 }
 #endif  // HAVE_CONFIGURABLE_DISPLAY_FAST_MODE
 
-#endif
+#ifdef HAVE_NBGL_DRAW_OBJ
+void nbgl_draw_obj(nbgl_obj_t *obj)
+{
+    unsigned int parameters[1];
+    parameters[0] = (unsigned int) obj;
+    SVC_Call(SYSCALL_nbgl_draw_obj_ID, parameters);
+}
+#endif  // HAVE_NBGL_DRAW_OBJ
+
+#endif  // HAVE_NBGL
 
 void nvm_write(void *dst_adr, void *src_adr, unsigned int src_len)
 {

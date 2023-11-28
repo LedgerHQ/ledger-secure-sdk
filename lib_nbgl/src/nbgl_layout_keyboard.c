@@ -168,7 +168,7 @@ bool keyboardSwipeCallback(nbgl_obj_t *obj, nbgl_touchType_t eventType)
         if (i < (uint32_t) nbActiveButtons) {
             if (updateSuggestionButtons(suggestionsContainer, eventType, i)) {
                 io_seproxyhal_play_tune(TUNE_TAP_CASUAL);
-                nbgl_redrawObject((nbgl_obj_t *) suggestionsContainer, NULL, false);
+                nbgl_redrawObject((nbgl_obj_t *) suggestionsContainer, false);
                 nbgl_refreshSpecial(FULL_COLOR_PARTIAL_REFRESH);
             }
 
@@ -546,7 +546,7 @@ int nbgl_layoutUpdateKeyboard(nbgl_layout_t *layout,
         keyboard->casing = casing;
     }
 
-    nbgl_redrawObject((nbgl_obj_t *) keyboard, NULL, false);
+    nbgl_redrawObject((nbgl_obj_t *) keyboard, false);
 
     return 0;
 }
@@ -709,7 +709,7 @@ int nbgl_layoutUpdateSuggestionButtons(nbgl_layout_t *layout,
     updateSuggestionButtons(container, 0, 0);
 #endif  // TARGET_STAX
 
-    nbgl_redrawObject((nbgl_obj_t *) container, NULL, false);
+    nbgl_redrawObject((nbgl_obj_t *) container, false);
 
     return 0;
 }
@@ -829,7 +829,7 @@ int nbgl_layoutUpdateEnteredText(nbgl_layout_t *layout,
     textArea->text          = text;
     textArea->textColor     = grayedOut ? LIGHT_GRAY : BLACK;
     textArea->textAlignment = MID_LEFT;
-    nbgl_redrawObject((nbgl_obj_t *) textArea, NULL, false);
+    nbgl_redrawObject((nbgl_obj_t *) textArea, false);
 
     // update number text area
     if (numbered) {
@@ -837,7 +837,7 @@ int nbgl_layoutUpdateEnteredText(nbgl_layout_t *layout,
         textArea = (nbgl_text_area_t *) layoutInt->container->children[1];
         snprintf(numText, sizeof(numText), "%d.", number);
         textArea->text = numText;
-        nbgl_redrawObject((nbgl_obj_t *) textArea, NULL, false);
+        nbgl_redrawObject((nbgl_obj_t *) textArea, false);
     }
     // if the text doesn't fit, indicate it by returning 1 instead of 0, for different refresh
     if (nbgl_getSingleLineTextWidth(textArea->fontId, text) > textArea->obj.area.width) {
@@ -930,7 +930,7 @@ int nbgl_layoutUpdateConfirmationButton(nbgl_layout_t *layout,
         button->borderColor = LIGHT_GRAY;
         button->innerColor  = LIGHT_GRAY;
     }
-    nbgl_redrawObject((nbgl_obj_t *) button, NULL, false);
+    nbgl_redrawObject((nbgl_obj_t *) button, false);
     return 0;
 }
 
@@ -1035,14 +1035,14 @@ int nbgl_layoutUpdateKeyboardContent(nbgl_layout_t *layout, nbgl_layoutKeyboardC
         // get Word number typed text
         textArea = (nbgl_text_area_t *) container->children[1];
         snprintf(numText, sizeof(numText), "%d.", content->number);
-        nbgl_redrawObject((nbgl_obj_t *) textArea, NULL, false);
+        nbgl_redrawObject((nbgl_obj_t *) textArea, false);
     }
 
     // get text area for entered text
     textArea            = (nbgl_text_area_t *) container->children[2];
     textArea->textColor = content->grayedOut ? LIGHT_GRAY : BLACK;
     textArea->text      = content->text;
-    nbgl_redrawObject((nbgl_obj_t *) textArea, NULL, false);
+    nbgl_redrawObject((nbgl_obj_t *) textArea, false);
 
     if (content->type == KEYBOARD_WITH_SUGGESTIONS) {
         nbActiveButtons = content->suggestionButtons.nbUsedButtons;
@@ -1091,7 +1091,7 @@ int nbgl_layoutUpdateKeyboardContent(nbgl_layout_t *layout, nbgl_layoutKeyboardC
         updateSuggestionButtons(suggestionsContainer, 0, 0);
 #endif  // TARGET_STAX
 
-        nbgl_redrawObject((nbgl_obj_t *) suggestionsContainer, NULL, false);
+        nbgl_redrawObject((nbgl_obj_t *) suggestionsContainer, false);
     }
     else if (content->type == KEYBOARD_WITH_BUTTON) {
         // update main text area
@@ -1111,7 +1111,7 @@ int nbgl_layoutUpdateKeyboardContent(nbgl_layout_t *layout, nbgl_layoutKeyboardC
             button->borderColor = LIGHT_GRAY;
             button->innerColor  = LIGHT_GRAY;
         }
-        nbgl_redrawObject((nbgl_obj_t *) button, NULL, false);
+        nbgl_redrawObject((nbgl_obj_t *) button, false);
     }
 
     // if the entered text doesn't fit, indicate it by returning 1 instead of 0, for different
