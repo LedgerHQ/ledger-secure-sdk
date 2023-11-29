@@ -120,7 +120,7 @@ LDFLAGS  += -L$(BOLOS_SDK)/arch/st33/lib/
 AFLAGS   += -mcpu=cortex-m0plus -mtune=cortex-m0plus -mthumb
 endif
 
-ifeq ($(TARGET_NAME),$(filter $(TARGET_NAME),TARGET_STAX TARGET_FLEX TARGET_NANOS2))
+ifeq ($(TARGET_NAME),$(filter $(TARGET_NAME),TARGET_STAX TARGET_FLEX TARGET_NANOS2 TARGET_GANYMEDE))
 CFLAGS   += -mno-movt -frwpi --target=armv8m-none-eabi -mcpu=cortex-m35p+nodsp -mthumb -msoft-float -mtune=cortex-m35p+nodsp
 LDFLAGS  += -momit-leaf-frame-pointer
 LDFLAGS  += --target=armv8m-none-eabi
@@ -164,6 +164,18 @@ DEFINES += NBGL_USE_CASE
 DEFINES += SCREEN_SIZE_WALLET
 DEFINES += HAVE_DISPLAY_FAST_MODE
 endif # TARGET_FLEX
+
+ifeq ($(TARGET_NAME),TARGET_GANYMEDE)
+# For Europa NBGL must be used
+USE_NBGL = 1
+DEFINES += HAVE_INAPP_BLE_PAIRING
+DEFINES += HAVE_NBGL
+DEFINES += HAVE_SE_TOUCH
+DEFINES += NBGL_PAGE
+DEFINES += NBGL_USE_CASE
+DEFINES += SCREEN_SIZE_WALLET
+DEFINES += USE_IMAGE_ID
+endif # TARGET_GANYMEDE
 
 # For other devices, by default NBGL is not used
 USE_NBGL ?= 0

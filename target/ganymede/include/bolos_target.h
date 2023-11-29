@@ -1,0 +1,7 @@
+#ifndef ST33K1M5
+#define ST33K1M5
+#endif  // ST33K1M5
+#define TARGET_ID 0x33400004
+#ifndef TARGET_GANYMEDE
+#define TARGET_GANYMEDE
+#endif  // TARGET_GANYMEDE

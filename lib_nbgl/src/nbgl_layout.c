@@ -205,12 +205,12 @@ static void touchCallback(nbgl_obj_t *obj, nbgl_touchType_t eventType)
     if (((eventType == SWIPED_UP) || (eventType == SWIPED_DOWN) || (eventType == SWIPED_LEFT)
          || (eventType == SWIPED_RIGHT))
         && (obj->type == CONTAINER)) {
-#if (!defined(TARGET_STAX) && defined(NBGL_KEYBOARD))
+#if (defined(TARGET_FLEX) && defined(NBGL_KEYBOARD))
         if (layout->swipeUsage == SWIPE_USAGE_SUGGESTIONS) {
             keyboardSwipeCallback(obj, eventType);
             return;
         }
-#endif  // TARGET_STAX
+#endif  // defined(TARGET_FLEX) && defined(NBGL_KEYBOARD)
         if (layout->swipeUsage == SWIPE_USAGE_CUSTOM) {
             layoutObj->index = eventType;
         }

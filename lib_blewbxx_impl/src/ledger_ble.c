@@ -195,6 +195,13 @@ const uint8_t charUuidRX[16]   = {0x72,0x65,0x67,0x64,0x65,0x4c,0x02,0x00,0x04,0
 const uint8_t charUuidRX2[16]  = {0x72,0x65,0x67,0x64,0x65,0x4c,0x03,0x00,0x04,0x60,0x97,0x2C,0x00,0x34,0xD6,0x13,};
 #endif
 
+#if defined (TARGET_GANYMEDE)
+const uint8_t service_uuid[16] = {0x72,0x65,0x67,0x64,0x65,0x4c,0x00,0x00,0x04,0x60,0x97,0x2C,0x00,0x34,0xD6,0x13,};
+const uint8_t charUuidTX[16]   = {0x72,0x65,0x67,0x64,0x65,0x4c,0x01,0x00,0x04,0x60,0x97,0x2C,0x00,0x34,0xD6,0x13,};
+const uint8_t charUuidRX[16]   = {0x72,0x65,0x67,0x64,0x65,0x4c,0x02,0x00,0x04,0x60,0x97,0x2C,0x00,0x34,0xD6,0x13,};
+const uint8_t charUuidRX2[16]  = {0x72,0x65,0x67,0x64,0x65,0x4c,0x03,0x00,0x04,0x60,0x97,0x2C,0x00,0x34,0xD6,0x13,};
+#endif
+
 #ifdef TARGET_NANOX
 const uint8_t service_uuid[16] = {0x72,0x65,0x67,0x64,0x65,0x4c,0x00,0x00,0x04,0x00,0x97,0x2C,0x00,0x34,0xD6,0x13,};
 const uint8_t charUuidTX[16]   = {0x72,0x65,0x67,0x64,0x65,0x4c,0x01,0x00,0x04,0x00,0x97,0x2C,0x00,0x34,0xD6,0x13,};
@@ -778,11 +785,11 @@ static void ask_user_pairing_numeric_comparison(uint32_t code)
     ledger_ble_data.pairing_in_progress          = 1;
     ux_params.u.pairing_request.pairing_info_len = 6;
     SPRINTF(ux_params.u.pairing_request.pairing_info, "%06d", (unsigned int) code);
-#if defined(TARGET_STAX) || defined(TARGET_FLEX)
+#if defined(TARGET_STAX) || defined(TARGET_FLEX) || defined(TARGET_GANYMEDE)
     G_io_asynch_ux_callback.asynchmodal_end_callback = NULL;
-#else   // !TARGET_STAX
+#else   // defined(TARGET_STAX) || defined(TARGET_FLEX) || defined(TARGET_GANYMEDE)
     G_io_asynch_ux_callback.asynchmodal_end_callback = rsp_user_pairing_numeric_comparison;
-#endif  // !TARGET_STAX
+#endif  // defined(TARGET_STAX) || defined(TARGET_FLEX) || defined(TARGET_GANYMEDE)
     os_ux(&ux_params);
 }
 
@@ -816,11 +823,11 @@ static void ask_user_pairing_passkey(void)
     ledger_ble_data.pairing_code                 = cx_rng_u32_range_func(0, 1000000, cx_rng_u32);
     ux_params.u.pairing_request.pairing_info_len = 6;
     SPRINTF(ux_params.u.pairing_request.pairing_info, "%06d", ledger_ble_data.pairing_code);
-#if defined(TARGET_STAX) || defined(TARGET_FLEX)
+#if defined(TARGET_STAX) || defined(TARGET_FLEX) || defined(TARGET_GANYMEDE)
     G_io_asynch_ux_callback.asynchmodal_end_callback = NULL;
-#else   // !TARGET_STAX
+#else   // defined(TARGET_STAX) || defined(TARGET_FLEX) || defined(TARGET_GANYMEDE)
     G_io_asynch_ux_callback.asynchmodal_end_callback = rsp_user_pairing_passkey;
-#endif  // !TARGET_STAX
+#endif  // defined(TARGET_STAX) || defined(TARGET_FLEX) || defined(TARGET_GANYMEDE)
     os_ux(&ux_params);
 }
 

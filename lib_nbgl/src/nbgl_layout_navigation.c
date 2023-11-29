@@ -51,9 +51,9 @@ enum {
 /**********************
  *  STATIC VARIABLES
  **********************/
-#ifndef TARGET_STAX
+#ifdef TARGET_FLEX
 static char navText[11];  // worst case is "ccc of nnn"
-#endif                    // TARGET_STAX
+#endif                    // TARGET_FLEX
 
 /**********************
  *      VARIABLES

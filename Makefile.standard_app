@@ -21,7 +21,7 @@ include $(BOLOS_SDK)/Makefile.target
 #                            BLUETOOTH                              #
 #####################################################################
 ifeq ($(ENABLE_BLUETOOTH), 1)
-ifeq ($(TARGET_NAME),$(filter $(TARGET_NAME),TARGET_NANOX TARGET_STAX TARGET_FLEX))
+ifeq ($(TARGET_NAME),$(filter $(TARGET_NAME),TARGET_NANOX TARGET_STAX TARGET_FLEX TARGET_GANYMEDE))
     HAVE_APPLICATION_FLAG_BOLOS_SETTINGS = 1
     DEFINES += HAVE_BLE BLE_COMMAND_TIMEOUT_MS=2000 HAVE_BLE_APDU
     DEFINES += BLE_SEGMENT_SIZE=32
@@ -224,6 +224,9 @@ ICONNAME ?= $(ICON_STAX)
 endif
 ifeq ($(TARGET_NAME), TARGET_FLEX)
 ICONNAME ?= $(ICON_FLEX)
+endif
+ifeq ($(TARGET_NAME), TARGET_GANYMEDE)
+ICONNAME ?= $(ICON_STAX)
 endif
 
 include $(BOLOS_SDK)/Makefile.defines
