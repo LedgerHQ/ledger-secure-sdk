@@ -213,10 +213,11 @@ void nbgl_screen_config_fast_mode(uint8_t fast_mode_setting)
 #endif  // HAVE_CONFIGURABLE_DISPLAY_FAST_MODE
 
 #ifdef HAVE_NBGL_DRAW_OBJ
-void nbgl_draw_obj(nbgl_obj_t *obj)
+void nbgl_draw_obj(uint8_t *buffer, uint32_t size)
 {
-    unsigned int parameters[1];
-    parameters[0] = (unsigned int) obj;
+    unsigned int parameters[2];
+    parameters[0] = (unsigned int) buffer;
+    parameters[1] = (unsigned int) size;
     SVC_Call(SYSCALL_nbgl_draw_obj_ID, parameters);
 }
 #endif  // HAVE_NBGL_DRAW_OBJ

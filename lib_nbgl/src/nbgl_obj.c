@@ -1527,7 +1527,9 @@ void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
 {
 #ifdef HAVE_NBGL_DRAW_OBJ
     (void) computePosition;
-    nbgl_draw_obj(obj);
+    (void) obj;
+    uint8_t buf[] = {1, 2, 3, 4};
+    nbgl_draw_obj(buf, sizeof(buf));
 #else
     nbgl_redrawObject_recurse(obj, NULL, computePosition);
 #endif

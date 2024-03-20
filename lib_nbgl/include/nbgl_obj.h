@@ -585,7 +585,7 @@ nbgl_obj_t **nbgl_containerPoolGet(uint8_t nbObjs, uint8_t layer);
 uint8_t      nbgl_containerPoolGetNbUsed(uint8_t layer);
 
 #ifdef HAVE_NBGL_DRAW_OBJ
-void nbgl_draw_obj(nbgl_obj_t *obj);
+void nbgl_draw_obj(uint8_t *buffer, uint32_t size);
 #endif
 
 // for internal use
