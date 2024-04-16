@@ -161,6 +161,8 @@ static void nbgl_serializeIcon(const nbgl_icon_details_t *icon,
                                size_t                     max_len)
 {
     int32_t size = 0;
+    bool too_big = false;
+
     if (icon == NULL) {
         nbgl_appendU16(0, out, w_cnt, max_len);
         nbgl_appendU16(0, out, w_cnt, max_len);
@@ -185,18 +187,26 @@ static void nbgl_serializeIcon(const nbgl_icon_details_t *icon,
             size = GET_IMAGE_FILE_BUFFER_LEN(((const uint8_t *) PIC(icon->bitmap)))
                    + IMAGE_FILE_HEADER_SIZE;
         }
+
+        if (max_len < (*w_cnt + (2 + 2 + 1 + 1 + 4 + size))) {
+            too_big = true;
+        }
     }
     nbgl_appendU32(size, out, w_cnt, max_len);
 #ifdef USE_IMAGE_ID
     // only send data if id == 0xFFFF (streamed icon)
-    if ((icon != NULL) && (icon->id == 0xFFFF)) {
+    if ((icon != NULL) && (icon->id == 0xFFFF) && (!too_big)) {
+        const uint8_t *bitmap = (const uint8_t *)PIC(icon->bitmap);
         for (int32_t i = 0; i < size; i++) {
-            nbgl_appendU8(icon->bitmap[i], out, w_cnt, max_len);
+            nbgl_appendU8(bitmap[i], out, w_cnt, max_len);
         }
     }
 #else  // USE_IMAGE_ID
-    for (int32_t i = 0; i < size; i++) {
-        nbgl_appendU8(icon->bitmap[i], out, w_cnt, max_len);
+    if ((icon != NULL) && (!too_big)) {
+        const uint8_t *bitmap = (const uint8_t *)PIC(icon->bitmap);
+        for (int32_t i = 0; i < size; i++) {
+            nbgl_appendU8(bitmap[i], out, w_cnt, max_len);
+        }
     }
 #endif  // USE_IMAGE_ID
 }
