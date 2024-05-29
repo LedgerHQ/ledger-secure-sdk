@@ -15,8 +15,8 @@
 #include "nbgl_debug.h"
 #include "os_print.h"
 #include "glyphs.h"
-#ifdef HAVE_SERIALIZED_NBGL
 #include "nbgl_serialize.h"
+#ifdef HAVE_SERIALIZED_NBGL
 #include "os_io_seproxyhal.h"
 #endif
 
@@ -39,10 +39,14 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
-#ifndef HAVE_NBGL_DRAW_OBJ
+#ifdef HAVE_NBGL_DRAW_OBJ
+static ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition, uint8_t *buffer, size_t buffer_len);
+#else
 static void nbgl_redrawObject_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition);
 static void extendRefreshArea(nbgl_area_t *obj);
 #endif  // HAVE_NBGL_DRAW_OBJ
+
+
 
 /**********************
  *  STATIC VARIABLES
@@ -85,8 +89,6 @@ void  store_string_infos(const char *text, uint16_t nb_lines, uint16_t nb_pages,
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-
-#ifndef HAVE_NBGL_DRAW_OBJ
 
 static void compute_relativePosition(nbgl_obj_t *obj, nbgl_obj_t *prevObj)
 {
@@ -304,6 +306,8 @@ static void compute_position(nbgl_obj_t *obj, nbgl_obj_t *prevObj)
     }
 #endif  // HAVE_SE_TOUCH
 }
+
+#ifndef HAVE_NBGL_DRAW_OBJ
 
 static void draw_screen(nbgl_container_t *obj)
 {
@@ -1516,6 +1520,14 @@ static void extendRefreshArea(nbgl_area_t *area)
 
 #endif  // !HAVE_NBGL_DRAW_OBJ
 
+
+
+#ifdef HAVE_NBGL_DRAW_OBJ
+
+#define SERIALIZED_NBGL_MAX_LEN 1000
+
+static uint8_t nbgl_serialize_buffer[SERIALIZED_NBGL_MAX_LEN];
+
 /**
  * @brief This function redraws the given object and its children
  *
@@ -1525,17 +1537,82 @@ static void extendRefreshArea(nbgl_area_t *area)
  */
 void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
 {
-#ifdef HAVE_NBGL_DRAW_OBJ
-    (void) computePosition;
-    (void) obj;
-    uint8_t buf[] = {1, 2, 3, 4};
-    nbgl_draw_obj(buf, sizeof(buf));
-#else
-    nbgl_redrawObject_recurse(obj, NULL, computePosition);
-#endif
+    ssize_t nbgl_buffer_len = nbgl_serialize_recurse(obj, NULL, computePosition, nbgl_serialize_buffer, sizeof(nbgl_serialize_buffer));
+
+    if (nbgl_buffer_len > 0){
+        nbgl_draw_obj(nbgl_serialize_buffer, nbgl_buffer_len);
+    }
+    else{
+        // see if it sends sumthing
+        nbgl_draw_obj(nbgl_serialize_buffer, 0);
+    }
 }
 
-#ifndef HAVE_NBGL_DRAW_OBJ
+
+
+ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition, uint8_t *buffer, size_t buffer_len)
+{
+    uint8_t i = 0;
+    LOG_DEBUG(OBJ_LOGGER, "serialize_recurse(): obj = %p\n", obj);
+    // Recompute the object position before serialization
+    if (computePosition && (prevObj != NULL)) {
+        compute_position(obj, prevObj);
+    }
+    size_t total_used_len = 0;
+    size_t nbgl_len = 0;
+
+    if (buffer_len<=3) {
+        return -1;
+    }
+    // FIXME: Fake seph serialization for the moment
+    uint8_t status = nbgl_serializeNbglEvent(NBGL_DRAW_OBJ, obj, buffer+3, &nbgl_len, buffer_len-3);
+    if (status != NBGL_SERIALIZE_OK){
+        return -1;
+    }
+    buffer[0] = 0x5C;
+    buffer[1] = (nbgl_len&0xff00) >> 8;
+    buffer[2] = (nbgl_len&0xff);
+    total_used_len += nbgl_len+3;
+
+    if ((obj->type == SCREEN) || (obj->type == CONTAINER)) {
+        nbgl_container_t *container = (nbgl_container_t *) obj;
+        nbgl_obj_t       *prev      = NULL;
+        // serialize the children, if any
+        if (container->children != NULL) {
+            for (i = 0; i < container->nbChildren; i++) {
+                nbgl_obj_t *current = container->children[i];
+                if (current != NULL) {
+                    current->parent = (nbgl_obj_t *) container;
+                    ssize_t len = nbgl_serialize_recurse(current, prev, computePosition, buffer+total_used_len, buffer_len-total_used_len);
+                    if (len < 0){
+                        return -1;
+                    }
+                    total_used_len += len;
+
+                    if (current->alignTo == NULL) {
+                        prev = current;
+                    }
+                }
+            }
+        }
+    }
+    return total_used_len;
+}
+#else // HAVE_NBGL_DRAW_OBJ
+
+/**
+ * @brief This function redraws the given object and its children
+ *
+ * @param obj the object to redraw
+ * @param computePosition if set to true, means that the position of the object will be recomputed
+ * (needs prevObj if alignment on this object)
+ */
+void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
+{
+    nbgl_redrawObject_recurse(obj, NULL, computePosition);
+}
+
+
 /**
  * @brief This function redraws the given object and its children (recursive version)
  *

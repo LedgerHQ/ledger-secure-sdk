@@ -75,6 +75,8 @@ void nbgl_screenRedraw(void)
 #endif  // TARGET_STAX
 
     nbgl_screen_reinit();
+    // ^ regarde là dedans aussi
+    // ici on recompute les positions
     nbgl_redrawObject((nbgl_obj_t *) topOfStack, true);
 }
 
