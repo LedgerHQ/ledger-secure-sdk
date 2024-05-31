@@ -40,13 +40,15 @@
  *  STATIC PROTOTYPES
  **********************/
 #ifdef HAVE_NBGL_DRAW_OBJ
-static ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition, uint8_t *buffer, size_t buffer_len);
+static ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj,
+                                      nbgl_obj_t *prevObj,
+                                      bool        computePosition,
+                                      uint8_t    *buffer,
+                                      size_t      buffer_len);
 #else
 static void nbgl_redrawObject_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition);
 static void extendRefreshArea(nbgl_area_t *obj);
 #endif  // HAVE_NBGL_DRAW_OBJ
-
-
 
 /**********************
  *  STATIC VARIABLES
@@ -1520,8 +1522,6 @@ static void extendRefreshArea(nbgl_area_t *area)
 
 #endif  // !HAVE_NBGL_DRAW_OBJ
 
-
-
 #ifdef HAVE_NBGL_DRAW_OBJ
 
 #define SERIALIZED_NBGL_MAX_LEN 1000
@@ -1537,20 +1537,23 @@ static uint8_t nbgl_serialize_buffer[SERIALIZED_NBGL_MAX_LEN];
  */
 void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
 {
-    ssize_t nbgl_buffer_len = nbgl_serialize_recurse(obj, NULL, computePosition, nbgl_serialize_buffer, sizeof(nbgl_serialize_buffer));
+    ssize_t nbgl_buffer_len = nbgl_serialize_recurse(
+        obj, NULL, computePosition, nbgl_serialize_buffer, sizeof(nbgl_serialize_buffer));
 
-    if (nbgl_buffer_len > 0){
+    if (nbgl_buffer_len > 0) {
         nbgl_draw_obj(nbgl_serialize_buffer, nbgl_buffer_len);
     }
-    else{
+    else {
         // see if it sends sumthing
         nbgl_draw_obj(nbgl_serialize_buffer, 0);
     }
 }
 
-
-
-ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool computePosition, uint8_t *buffer, size_t buffer_len)
+ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj,
+                               nbgl_obj_t *prevObj,
+                               bool        computePosition,
+                               uint8_t    *buffer,
+                               size_t      buffer_len)
 {
     uint8_t i = 0;
     LOG_DEBUG(OBJ_LOGGER, "serialize_recurse(): obj = %p\n", obj);
@@ -1559,20 +1562,27 @@ ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool comput
         compute_position(obj, prevObj);
     }
     size_t total_used_len = 0;
-    size_t nbgl_len = 0;
+    size_t nbgl_len       = 0;
 
-    if (buffer_len<=3) {
+    if (buffer_len <= 3) {
         return -1;
     }
+
+#ifdef HAVE_SERIALIZED_NBGL
+    // Send object to SEPH for debug
+    io_seproxyhal_send_nbgl_serialized(NBGL_DRAW_OBJ, obj);
+#endif
+
     // FIXME: Fake seph serialization for the moment
-    uint8_t status = nbgl_serializeNbglEvent(NBGL_DRAW_OBJ, obj, buffer+3, &nbgl_len, buffer_len-3);
-    if (status != NBGL_SERIALIZE_OK){
+    uint8_t status
+        = nbgl_serializeNbglEvent(NBGL_DRAW_OBJ, obj, buffer + 3, &nbgl_len, buffer_len - 3);
+    if (status != NBGL_SERIALIZE_OK) {
         return -1;
     }
     buffer[0] = 0x5C;
-    buffer[1] = (nbgl_len&0xff00) >> 8;
-    buffer[2] = (nbgl_len&0xff);
-    total_used_len += nbgl_len+3;
+    buffer[1] = (nbgl_len & 0xff00) >> 8;
+    buffer[2] = (nbgl_len & 0xff);
+    total_used_len += nbgl_len + 3;
 
     if ((obj->type == SCREEN) || (obj->type == CONTAINER)) {
         nbgl_container_t *container = (nbgl_container_t *) obj;
@@ -1583,8 +1593,12 @@ ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool comput
                 nbgl_obj_t *current = container->children[i];
                 if (current != NULL) {
                     current->parent = (nbgl_obj_t *) container;
-                    ssize_t len = nbgl_serialize_recurse(current, prev, computePosition, buffer+total_used_len, buffer_len-total_used_len);
-                    if (len < 0){
+                    ssize_t len     = nbgl_serialize_recurse(current,
+                                                         prev,
+                                                         computePosition,
+                                                         buffer + total_used_len,
+                                                         buffer_len - total_used_len);
+                    if (len < 0) {
                         return -1;
                     }
                     total_used_len += len;
@@ -1598,7 +1612,7 @@ ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool comput
     }
     return total_used_len;
 }
-#else // HAVE_NBGL_DRAW_OBJ
+#else   // HAVE_NBGL_DRAW_OBJ
 
 /**
  * @brief This function redraws the given object and its children
@@ -1611,7 +1625,6 @@ void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
 {
     nbgl_redrawObject_recurse(obj, NULL, computePosition);
 }
-
 
 /**
  * @brief This function redraws the given object and its children (recursive version)
