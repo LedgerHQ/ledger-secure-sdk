@@ -164,13 +164,14 @@ static void nbgl_serializeIcon(const nbgl_icon_details_t *icon,
     bool too_big = false;
 
     if (icon == NULL) {
-        nbgl_appendU16(0, out, w_cnt, max_len);
-        nbgl_appendU16(0, out, w_cnt, max_len);
+        nbgl_appendU16(0, out, w_cnt, max_len); // width
+        nbgl_appendU16(0, out, w_cnt, max_len); // height
 #ifdef USE_IMAGE_ID
-        nbgl_appendU16(0, out, w_cnt, max_len);
+        nbgl_appendU16(0, out, w_cnt, max_len); // id
 #endif  // USE_IMAGE_ID
-        nbgl_appendU8(0, out, w_cnt, max_len);
-        nbgl_appendU8(0, out, w_cnt, max_len);
+        nbgl_appendU8(0, out, w_cnt, max_len);  // bpp
+        nbgl_appendU8(0, out, w_cnt, max_len);  // isFile
+        nbgl_appendU32(0, out, w_cnt, max_len); // size
     }
     else {
         nbgl_appendU16(icon->width, out, w_cnt, max_len);
@@ -192,23 +193,24 @@ static void nbgl_serializeIcon(const nbgl_icon_details_t *icon,
             too_big = true;
         }
     }
-    nbgl_appendU32(size, out, w_cnt, max_len);
+
+    bool really_send = true;
 #ifdef USE_IMAGE_ID
-    // only send data if id == 0xFFFF (streamed icon)
-    if ((icon != NULL) && (icon->id == 0xFFFF) && (!too_big)) {
+    if ((icon == NULL) || (icon->id != 0xFFFF)) {
+        really_send = false;
+    }
+#endif /* #ifdef USE_IMAGE_ID */
+    nbgl_appendU32(size, out, w_cnt, max_len);
+    if (really_send && !too_big) {
         const uint8_t *bitmap = (const uint8_t *)PIC(icon->bitmap);
         for (int32_t i = 0; i < size; i++) {
             nbgl_appendU8(bitmap[i], out, w_cnt, max_len);
         }
+        nbgl_appendU32(size, out, w_cnt, max_len);
     }
-#else  // USE_IMAGE_ID
-    if ((icon != NULL) && (!too_big)) {
-        const uint8_t *bitmap = (const uint8_t *)PIC(icon->bitmap);
-        for (int32_t i = 0; i < size; i++) {
-            nbgl_appendU8(bitmap[i], out, w_cnt, max_len);
-        }
+    else {
+        nbgl_appendU32(0, out, w_cnt, max_len); // size
     }
-#endif  // USE_IMAGE_ID
 }
 
 static void nbgl_serializeTextArea(nbgl_text_area_t *obj,
