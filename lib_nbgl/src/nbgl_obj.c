@@ -1558,7 +1558,7 @@ ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj,
     uint8_t i = 0;
     LOG_DEBUG(OBJ_LOGGER, "serialize_recurse(): obj = %p\n", obj);
     // Recompute the object position before serialization
-    if (computePosition && (prevObj != NULL)) {
+    if (computePosition && (obj->type != SCREEN)) {
         compute_position(obj, prevObj);
     }
     size_t total_used_len = 0;
