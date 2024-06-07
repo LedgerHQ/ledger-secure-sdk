@@ -202,7 +202,7 @@ uint32_t nbgl_popUnicodeChar(const uint8_t **text, uint16_t *textLen, bool *is_u
 static uint8_t getCharWidth(const nbgl_font_t *font, uint32_t unicode, bool is_unicode)
 {
     if (font == NULL) {
-        return 15;  // default
+        return 24;  // default
     }
     if (is_unicode) {
 #ifdef HAVE_UNICODE_SUPPORT
@@ -373,7 +373,7 @@ uint8_t nbgl_getCharWidth(nbgl_font_id_e fontId, const char *text)
     uint16_t           textLen = 4;  // max len for a char
 
     if (font == NULL) {
-        return 15;  // default
+        return 24;  // default
     }
 
 #ifdef HAVE_UNICODE_SUPPORT
@@ -395,7 +395,7 @@ uint8_t nbgl_getFontHeight(nbgl_font_id_e fontId)
 {
     const nbgl_font_t *font = nbgl_getFont(fontId);
     if (font == NULL) {
-        return 15;  // default
+        return 32;  // default
     }
     return font->height;
 }
@@ -410,7 +410,7 @@ uint8_t nbgl_getFontLineHeight(nbgl_font_id_e fontId)
 {
     const nbgl_font_t *font = nbgl_getFont(fontId);
     if (font == NULL) {
-        return 15;  // default
+        return 32;  // default
     }
     return font->line_height;
 }
@@ -444,7 +444,7 @@ uint16_t nbgl_getTextHeight(nbgl_font_id_e fontId, const char *text)
 {
     const nbgl_font_t *font = nbgl_getFont(fontId);
     if (font == NULL) {
-        return nbgl_getTextNbLines(text) * 15;  // default
+        return nbgl_getTextNbLines(text) * 32;  // default
     }
     return (nbgl_getTextNbLines(text) * font->line_height);
 }
