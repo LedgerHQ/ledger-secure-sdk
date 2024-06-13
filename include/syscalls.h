@@ -287,6 +287,7 @@
 
 // Stax syscalls
 #ifdef HAVE_NBGL
+#ifndef HAVE_NBGL_DRAW_OBJ
 #define SYSCALL_nbgl_front_draw_rect_ID            0x01fa0000
 #define SYSCALL_nbgl_front_draw_horizontal_line_ID 0x03fa0001
 #define SYSCALL_nbgl_front_draw_img_ID             0x04fa0002
@@ -299,6 +300,7 @@
 #define SYSCALL_nbgl_get_font_ID                   0x01fa000c
 #define SYSCALL_nbgl_screen_reinit_ID              0x00fa000d
 #define SYSCALL_nbgl_front_draw_img_rle_ID         0x05fa0010
+#endif // HAVE_NBGL_DRAW_OBJ
 
 #ifdef HAVE_SE_EINK_DISPLAY
 #define SYSCALL_nbgl_wait_pipeline_ID 0x00fa0011

@@ -499,6 +499,8 @@ void nbgl_drawIcon(nbgl_area_t               *area,
     }
 }
 
+#ifndef HAVE_NBGL_DRAW_OBJ
+
 /**
  * @brief Return the size of the bitmap associated to the input font and character
  *
@@ -693,6 +695,8 @@ nbgl_font_id_e nbgl_drawText(const nbgl_area_t *area,
     }
     return fontId;
 }
+
+#endif //HAVE_NBGL_DRAW_OBJ
 
 #ifdef NBGL_QRCODE
 static void nbgl_frontDrawQrInternal(const nbgl_area_t    *area,

@@ -74,9 +74,9 @@ void nbgl_screenRedraw(void)
     touch_exclude_borders(LEFT_BORDER);
 #endif  // TARGET_STAX
 
+#ifndef HAVE_NBGL_DRAW_OBJ
     nbgl_screen_reinit();
-    // ^ regarde là dedans aussi
-    // ici on recompute les positions
+#endif // HAVE_NBGL_DRAW_OBJ
     nbgl_redrawObject((nbgl_obj_t *) topOfStack, true);
 }
 

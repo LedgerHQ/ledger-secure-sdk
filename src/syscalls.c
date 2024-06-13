@@ -55,6 +55,7 @@ void halt(void)
 }
 
 #ifdef HAVE_NBGL
+#ifndef HAVE_NBGL_DRAW_OBJ
 void nbgl_frontDrawRect(nbgl_area_t *area)
 {
     unsigned int parameters[1];
@@ -183,6 +184,7 @@ void nbgl_screen_reinit(void)
     parameters[0] = 0;
     SVC_Call(SYSCALL_nbgl_screen_reinit_ID, parameters);
 }
+#endif // HAVE_NBGL_DRAW_OBJ
 
 #ifdef HAVE_SE_EINK_DISPLAY
 void nbgl_wait_pipeline(void)

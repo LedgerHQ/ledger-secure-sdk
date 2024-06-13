@@ -1671,7 +1671,9 @@ void nbgl_redrawObject_recurse(nbgl_obj_t *obj, nbgl_obj_t *prevObj, bool comput
  */
 void nbgl_refresh(void)
 {
+#ifndef HAVE_NBGL_DRAW_OBJ
     nbgl_refreshSpecial(FULL_COLOR_CLEAN_REFRESH);
+#endif
 }
 
 /**
@@ -1681,6 +1683,9 @@ void nbgl_refresh(void)
  */
 void nbgl_refreshSpecial(nbgl_refresh_mode_t mode)
 {
+#ifdef HAVE_NBGL_DRAW_OBJ
+    (void) mode;
+#else
     if ((refreshArea.width == 0) || (refreshArea.height == 0)) {
         return;
     }
@@ -1693,10 +1698,15 @@ void nbgl_refreshSpecial(nbgl_refresh_mode_t mode)
               refreshArea.width,
               refreshArea.height);
     nbgl_refreshReset();
+#endif
 }
 
 void nbgl_refreshSpecialWithPostRefresh(nbgl_refresh_mode_t mode, nbgl_post_refresh_t post_refresh)
 {
+#ifdef HAVE_NBGL_DRAW_OBJ
+    (void) mode;
+    (void) post_refresh;
+#else
     if ((refreshArea.width == 0) || (refreshArea.height == 0)) {
         return;
     }
@@ -1709,6 +1719,7 @@ void nbgl_refreshSpecialWithPostRefresh(nbgl_refresh_mode_t mode, nbgl_post_refr
               refreshArea.width,
               refreshArea.height);
     nbgl_refreshReset();
+#endif
 }
 
 /**

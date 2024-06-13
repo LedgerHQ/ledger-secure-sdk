@@ -131,10 +131,19 @@ const nbgl_font_t *nbgl_getFont(nbgl_font_id_e fontId)
     return NULL;
 }
 #else
+#ifdef HAVE_NBGL_NO_FONT
 const nbgl_font_t *nbgl_getFont(nbgl_font_id_e fontId)
 {
+    (void) fontId;
+    return NULL;
+}
+#else
+const nbgl_font_t *nbgl_getFont(nbgl_font_id_e fontId)
+{
+
     return nbgl_font_getFont(fontId);
 }
+#endif
 #endif  // BOLOS_OS_UPGRADER_APP
 /**
  * @brief Get the coming unicode value on the given UTF-8 string. If the value is a simple ASCII
