@@ -345,7 +345,9 @@ static void longTouchCallback(nbgl_obj_t            *obj,
     // case of releasing a long press button (or getting out of it)
     else if ((eventType == TOUCH_RELEASED) || (eventType == OUT_OF_TOUCH)
              || (eventType == SWIPED_LEFT) || (eventType == SWIPED_RIGHT)) {
+#ifdef HAVE_SE_EINK_DISPLAY
         nbgl_wait_pipeline();
+#endif
         progressBar->state = 0;
         nbgl_redrawObject((nbgl_obj_t *) progressBar, false);
         nbgl_refreshSpecialWithPostRefresh(BLACK_AND_WHITE_REFRESH, POST_REFRESH_FORCE_POWER_OFF);
