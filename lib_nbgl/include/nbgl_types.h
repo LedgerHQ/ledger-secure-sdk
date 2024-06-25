@@ -23,29 +23,27 @@ extern "C" {
  *      DEFINES
  *********************/
 /**
- * Width of the front screen in pixels
+ * Dimensions of the front screen in pixels
  */
-#ifdef SCREEN_SIZE_WALLET
-// Temporary screen dimensions for ganymede
-#if defined(TARGET_STAX) || defined(TARGET_GANYMEDE)
-#define SCREEN_WIDTH 400
-#else  // TARGET_STAX
-#define SCREEN_WIDTH 480
-#endif  // TARGET_STAX
-#else   // SCREEN_SIZE_WALLET
-#define SCREEN_WIDTH 128
-#endif  // SCREEN_SIZE_WALLET
 
-/**
- * Height of the front screen in pixels
- */
 #ifdef SCREEN_SIZE_WALLET
-#if defined(TARGET_STAX) || defined(TARGET_GANYMEDE)
+
+#ifdef TARGET_STAX
+#define SCREEN_WIDTH  400
 #define SCREEN_HEIGHT 672
-#else  // TARGET_STAX
-#define SCREEN_HEIGHT 600
 #endif  // TARGET_STAX
-#else   // SCREEN_SIZE_WALLET
+#ifdef TARGET_FLEX
+#define SCREEN_WIDTH  480
+#define SCREEN_HEIGHT 600
+#endif  // TARGET_FLEX
+#ifdef TARGET_GANYMEDE
+#define SCREEN_WIDTH  480
+#define SCREEN_HEIGHT 800
+#endif  // TARGET_GANYMEDE
+
+#else  // SCREEN_SIZE_WALLET
+
+#define SCREEN_WIDTH  128
 #define SCREEN_HEIGHT 64
 #endif  // SCREEN_SIZE_WALLET
 
