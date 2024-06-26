@@ -1525,6 +1525,7 @@ static void extendRefreshArea(nbgl_area_t *area)
 #ifdef HAVE_NBGL_DRAW_OBJ
 
 #define SERIALIZED_NBGL_MAX_LEN 1000
+#define FORCE_FULL_SCREEN_REFRESH
 
 static uint8_t nbgl_serialize_buffer[SERIALIZED_NBGL_MAX_LEN];
 
@@ -1537,15 +1538,17 @@ static uint8_t nbgl_serialize_buffer[SERIALIZED_NBGL_MAX_LEN];
  */
 void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
 {
+#ifdef FORCE_FULL_SCREEN_REFRESH
+        while (obj->parent != NULL){
+            obj = obj->parent;
+        }
+#endif
+
     ssize_t nbgl_buffer_len = nbgl_serialize_recurse(
         obj, NULL, computePosition, nbgl_serialize_buffer, sizeof(nbgl_serialize_buffer));
 
     if (nbgl_buffer_len > 0) {
         nbgl_draw_obj(nbgl_serialize_buffer, nbgl_buffer_len);
-    }
-    else {
-        // see if it sends sumthing
-        nbgl_draw_obj(nbgl_serialize_buffer, 0);
     }
 }
 
