@@ -1552,6 +1552,50 @@ void nbgl_redrawObject(nbgl_obj_t *obj, bool computePosition)
     }
 }
 
+static void nbgl_fill_text(nbgl_obj_t *obj){
+    // Fill text if necesssary
+    switch (obj->type){
+        case TEXT_AREA:
+            {
+                nbgl_text_area_t *text_area = (nbgl_text_area_t*)obj;
+                if (text_area->text == NULL){
+                    if (text_area->onDrawCallback != NULL) {
+                        text_area->text = text_area->onDrawCallback(text_area->token);
+                    }
+                    else{
+#if defined(HAVE_LANGUAGE_PACK)
+                        if (text_area->localized == true) {
+                            text_area->text = get_ux_loc_string(text_area->textId);
+                        }
+#endif  // HAVE_LANGUAGE_PACK
+                    }
+
+                }
+            }
+            break;
+        case BUTTON:
+            {
+                nbgl_button_t *button = (nbgl_button_t*)obj;
+                if (button->text == NULL){
+                    if (button->onDrawCallback != NULL) {
+                        button->text = button->onDrawCallback(button->token);
+                    }
+                    else{
+#if defined(HAVE_LANGUAGE_PACK)
+                        if (button->localized == true) {
+                            button->text = get_ux_loc_string(button->textId);
+                        }
+#endif  // HAVE_LANGUAGE_PACK
+                    }
+                }
+            }
+            break;
+        default:
+            // No text callback on other types
+            break;
+    }    
+}
+
 ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj,
                                nbgl_obj_t *prevObj,
                                bool        computePosition,
@@ -1560,6 +1604,10 @@ ssize_t nbgl_serialize_recurse(nbgl_obj_t *obj,
 {
     uint8_t i = 0;
     LOG_DEBUG(OBJ_LOGGER, "serialize_recurse(): obj = %p\n", obj);
+    
+    // Fill text if necesssary
+    nbgl_fill_text(obj);
+
     // Recompute the object position before serialization
     if (computePosition && (obj->type != SCREEN)) {
         compute_position(obj, prevObj);
