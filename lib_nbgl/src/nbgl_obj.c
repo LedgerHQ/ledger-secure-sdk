@@ -1590,6 +1590,26 @@ static void nbgl_fill_text(nbgl_obj_t *obj){
                 }
             }
             break;
+
+        case IMAGE:
+            {
+                nbgl_image_t *image = (nbgl_image_t*)obj;
+                if (image->buffer == NULL) {
+                    if (image->onDrawCallback != NULL) {
+                        const nbgl_icon_details_t *iconDetails = image->onDrawCallback(image->token);
+                        image->obj.area.width  = iconDetails->width;
+                        image->obj.area.height = iconDetails->height;
+                        image->obj.area.bpp    = iconDetails->bpp;
+                    }
+                }
+                else{
+                    image->obj.area.width  = image->buffer->width;
+                    image->obj.area.height = image->buffer->height;
+                    image->obj.area.bpp    = image->buffer->bpp;
+                }
+            }
+            break;
+            
         default:
             // No text callback on other types
             break;
