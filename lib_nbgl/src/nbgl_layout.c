@@ -1854,8 +1854,7 @@ int nbgl_layoutAddTagValueList(nbgl_layout_t *layout, const nbgl_layoutTagValueL
             nbLines                   = list->nbMaxLinesForValue;
             valueTextArea->nbMaxLines = list->nbMaxLinesForValue;
         }
-        const nbgl_font_t *font                    = nbgl_getFont(valueTextArea->fontId);
-        valueTextArea->obj.area.height             = nbLines * font->line_height;
+        valueTextArea->obj.area.height             = nbLines * nbgl_getFontLineHeight(valueTextArea->fontId);
         valueTextArea->style                       = NO_STYLE;
         valueTextArea->obj.alignment               = BOTTOM_LEFT;
         valueTextArea->obj.alignmentMarginY        = 4;
