@@ -255,10 +255,13 @@ def compute_regular_icon_data(no_comp: bool, im: Image, bpp, reverse) -> Tuple[b
 # glyphs.c/.h chunk files generators
 
 
-def print_glyphfile_top(add_include: bool):
+def print_glyphfile_top(add_include: bool, apps: bool):
     print("#include \"app_config.h\"")
     if add_include:
-        print("#include \"glyphs.h\"")
+        if apps:
+            print("#include \"apps_glyphs.h\"")
+        else:
+            print("#include \"glyphs.h\"")
     print(
         """\
 #include \"nbgl_types.h\"
@@ -351,7 +354,11 @@ def main():
 
     # Print C header
     if args.glyphcfile or args.glyphcheader:
-        print_glyphfile_top(args.glyphcfile)
+        if args.apps and not args.lvgl:
+            app_mode = True
+        else:
+            app_mode = False
+        print_glyphfile_top(args.glyphcfile, app_mode)
 
     processed_image_names = []
     # for unique icon id
