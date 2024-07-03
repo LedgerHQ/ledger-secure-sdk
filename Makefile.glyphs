@@ -62,7 +62,13 @@ ifneq (,$(wildcard $(ICONNAME)))
 GLYPH_FILES += $(ICONNAME)
 endif
 ICON_SCRIPT = $(BOLOS_SDK)/lib_nbgl/tools/icon2glyph.py
+
+ifneq ($(filter USE_IMAGE_ID, $(DEFINES)),)
+GENERATE_GLYPHS_CMD = python3 $(ICON_SCRIPT) $(GLYPH_OPT) --glyphcfile $(GLYPH_FILES) --apps --lvgl
+GENERATE_GLYPHS_HEADER_OPT = --apps
+else
 GENERATE_GLYPHS_CMD = python3 $(ICON_SCRIPT) $(GLYPH_OPT) --glyphcfile $(GLYPH_FILES)
+endif
 
 else # USE_NBGL
 
@@ -78,7 +84,7 @@ $(GLYPH_DESTH): $(GLYPH_FILES) $(ICON_SCRIPT)
 	$(L)-mkdir -p $(GLYPH_SRC_DIR)
 	$(L)rm -f $(GLYPH_DESTC) $(GLYPH_DESTH)
 	@# Use temporary files to prevent issues when build is interrupted
-	$(L)python3 $(ICON_SCRIPT) $(GLYPH_OPT) --glyphcheader $(GLYPH_FILES) > $(GLYPH_DESTH)_tmp
+	$(L)python3 $(ICON_SCRIPT) $(GLYPH_OPT) --glyphcheader $(GLYPH_FILES) $(GENERATE_GLYPHS_HEADER_OPT) > $(GLYPH_DESTH)_tmp
 	$(L)$(GENERATE_GLYPHS_CMD) > $(GLYPH_DESTC)_tmp
 	$(L)mv $(GLYPH_DESTC)_tmp $(GLYPH_DESTC)
 	$(L)mv $(GLYPH_DESTH)_tmp $(GLYPH_DESTH)

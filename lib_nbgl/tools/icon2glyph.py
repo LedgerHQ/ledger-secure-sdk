@@ -8,6 +8,7 @@ import argparse
 import math
 import os
 import binascii
+import shutil
 import sys
 import traceback
 import gzip
@@ -254,13 +255,10 @@ def compute_regular_icon_data(no_comp: bool, im: Image, bpp, reverse) -> Tuple[b
 # glyphs.c/.h chunk files generators
 
 
-def print_glyphfile_top(add_include: bool, apps: bool):
+def print_glyphfile_top(add_include: bool):
     print("#include \"app_config.h\"")
     if add_include:
-        if apps:
-            print("#include \"apps_glyphs.h\"")
-        else:
-            print("#include \"glyphs.h\"")
+        print("#include \"glyphs.h\"")
     print(
         """\
 #include \"nbgl_types.h\"
@@ -298,6 +296,42 @@ def print_glyphcheader_data(image_name, bpp, width, height, is_file, image_data,
     print("""  extern const nbgl_icon_details_t C_{0};
 """.format(image_name))
 
+out_folder_name = 'out_dir_images'
+out_sys_subfolder_name = 'system'
+out_app_subfolder_name = 'app'
+out_desc_file_name = 'description.txt'
+app_id_offset = 0x8000
+
+
+def save2png_init(apps: bool):
+    if apps:
+        final_folder = os.path.join(out_folder_name, out_app_subfolder_name)
+    else:
+        final_folder = os.path.join(out_folder_name, out_sys_subfolder_name)
+
+    if os.path.exists(final_folder) and os.path.isdir(final_folder):
+        shutil.rmtree(final_folder)
+
+    os.makedirs(final_folder)
+
+
+def save2png_proceed_file(in_file_name, apps: bool, id_counter):
+    if apps:
+        l_id_counter = id_counter - app_id_offset
+        final_folder = os.path.join(out_folder_name, out_app_subfolder_name)
+    else:
+        l_id_counter = id_counter
+        final_folder = os.path.join(out_folder_name, out_sys_subfolder_name)
+
+    file_new_name = f'{l_id_counter:03d}-{os.path.basename(in_file_name)}'
+    dst = os.path.join(final_folder,file_new_name)
+    shutil.copyfile(in_file_name, dst)
+
+    desc_file_name = os.path.join(final_folder, out_desc_file_name)
+    with open(desc_file_name, 'a', encoding='ascii') as f:
+        output = f'\'{l_id_counter:03d}\': [ files(\'{file_new_name}\') ],\n'
+        f.write(output)
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -312,18 +346,22 @@ def main():
     parser.add_argument('--glyphcfile', action='store_true')
     parser.add_argument('--reverse', help="Reverse B&W for 1BPP icons", action='store_true')
     parser.add_argument('--apps', help="to set to generate apps glyphs", action='store_true')
+    parser.add_argument('--lvgl', help="to generate lvgl input", action='store_true')
     args = parser.parse_args()
 
     # Print C header
     if args.glyphcfile or args.glyphcheader:
-        print_glyphfile_top(args.glyphcfile, args.apps)
+        print_glyphfile_top(args.glyphcfile)
 
     processed_image_names = []
     # for unique icon id
     if args.apps:
-        id_counter = 0x8000
+        id_counter = app_id_offset
     else:
         id_counter = 0
+
+    if args.lvgl: save2png_init(args.apps)
+
     for file in args.image_file:
         try:
             # Get image name
@@ -364,7 +402,6 @@ def main():
                 if args.glyphcheader:
                     print_glyphcheader_data(
                         image_name, bpp, width, height, is_file, image_data, id_counter)
-            id_counter += 1
 
         except Exception as e:
             sys.stderr.write(
@@ -374,6 +411,9 @@ def main():
             except:
                 pass
 
+        if args.lvgl: save2png_proceed_file(file, args.apps, id_counter)
+
+        id_counter += 1
 
 if __name__ == "__main__":
     main()
