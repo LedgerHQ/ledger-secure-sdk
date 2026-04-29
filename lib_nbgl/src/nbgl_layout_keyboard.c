@@ -105,6 +105,22 @@ enum {
 #define NUMBER_TEXT_SPACE          4
 #define NUMBER_WIDTH               40
 #define DELETE_ICON                C_Close_Tiny_24px
+#elif defined(TARGET_APOLLO)
+#define TEXT_ENTRY_NORMAL_HEIGHT   44
+#define TEXT_ENTRY_COMPACT_HEIGHT  44
+#define BOTTOM_NORMAL_MARGIN       20
+#define BOTTOM_CONFIRM_MARGIN      16
+#define BOTTOM_COMPACT_MARGIN      8
+#define TOP_NORMAL_MARGIN          20
+#define TOP_CONFIRM_MARGIN         12
+#define TOP_COMPACT_MARGIN         8
+#define TITLE_ENTRY_MARGIN_Y       4
+#define TEXT_ENTRY_FONT            LARGE_MEDIUM_1BPP_FONT
+#define TEXT_ENTRY_FONT_OBFUSCATED LARGE_OBFUSCATED_MEDIUM_1BPP_FONT
+// space between number and text
+#define NUMBER_TEXT_SPACE         4
+#define NUMBER_WIDTH              40
+#define DELETE_ICON               C_Close_Tiny_24px
 #endif  // TARGETS
 
 #ifdef USE_PARTIAL_BUTTONS

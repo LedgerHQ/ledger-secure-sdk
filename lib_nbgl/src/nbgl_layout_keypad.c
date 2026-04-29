@@ -52,6 +52,12 @@ enum {
 #define INTER_ENTRY_DIGITS            8
 #define TITLE_MARGIN_Y                13
 #define TITLE_MARGIN_Y_SMALL          2
+#elif defined(TARGET_APOLLO)
+#define ENTRY_DIGITS_HEIGHT           40
+#define ENTRY_DIGITS_CONTAINER_HEIGHT 40
+#define INTER_ENTRY_DIGITS            8
+#define TITLE_MARGIN_Y                13
+#define TITLE_MARGIN_Y_SMALL          2
 #endif  // TARGETS
 
 /**********************

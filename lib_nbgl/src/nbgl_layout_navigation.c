@@ -39,6 +39,11 @@
 #define NAV_BUTTON_HEIGHT 60
 #define NAV_BUTTON_WIDTH  56
 #define PAGE_NUMBER_WIDTH 68
+#elif defined(TARGET_APOLLO)
+#define NAVIGATION_HEIGHT 60
+#define NAV_BUTTON_HEIGHT 60
+#define NAV_BUTTON_WIDTH  56
+#define PAGE_NUMBER_WIDTH 68
 #endif  // TARGETS
 
 /**********************

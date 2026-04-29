@@ -141,6 +141,38 @@
 #define LEFT_CONTENT_ICON_TEXT_X         8
 #define TIP_BOX_MARGIN_Y                 12
 #define TIP_BOX_TEXT_ICON_MARGIN         20
+#elif defined(TARGET_APOLLO)
+#define RADIO_CHOICE_HEIGHT              68
+#define BAR_INTERVALE                    8
+#define FOOTER_BUTTON_HEIGHT             88
+#define FOOTER_IN_PAIR_HEIGHT            60
+#define ROUNDED_AND_FOOTER_FOOTER_HEIGHT 128
+#define FOOTER_TEXT_AND_NAV_WIDTH        120
+#define TAP_TO_CONTINUE_MARGIN           30
+#define SUB_HEADER_MARGIN                16
+#define PRE_FIRST_TEXT_MARGIN            0
+#define INTER_PARAGRAPHS_MARGIN          16
+#define PRE_TITLE_MARGIN                 16
+#define PRE_DESCRIPTION_MARGIN           12
+#define INTER_DESCRIPTIONS_MARGIN        12
+#define PRE_FIRST_ROW_MARGIN             24
+#define INTER_ROWS_MARGIN                12
+#define QR_PRE_TEXT_MARGIN               16
+#define QR_INTER_TEXTS_MARGIN            20
+#define SPINNER_TEXT_MARGIN              16
+#define SPINNER_INTER_TEXTS_MARGIN       16
+#define BAR_TEXT_MARGIN                  16
+#define BAR_INTER_TEXTS_MARGIN           12
+#define LEFT_CONTENT_TEXT_PADDING        4
+#define BUTTON_FROM_BOTTOM_MARGIN        0
+#define TOP_BUTTON_MARGIN                12
+#define TOP_BUTTON_MARGIN_WITH_ACTION    0
+#define SINGLE_BUTTON_MARGIN             16
+#define LONG_PRESS_PROGRESS_HEIGHT       4
+#define LONG_PRESS_PROGRESS_ALIGN        0
+#define LEFT_CONTENT_ICON_TEXT_X         8
+#define TIP_BOX_MARGIN_Y                 12
+#define TIP_BOX_TEXT_ICON_MARGIN         20
 #else  // TARGETS
 #error Undefined target
 #endif  // TARGETS
@@ -213,6 +245,10 @@ static uint8_t nbTouchableControls = 0;
 #define HOLD_TO_APPROVE_STEP_DURATION_MS (400)
 #define HOLD_TO_APPROVE_FIRST_STEP       (1)
 #elif defined(TARGET_APEX)
+#define HOLD_TO_APPROVE_STEP_PERCENT     (20)
+#define HOLD_TO_APPROVE_STEP_DURATION_MS (300)
+#define HOLD_TO_APPROVE_FIRST_STEP       (1)
+#elif defined(TARGET_APOLLO)
 #define HOLD_TO_APPROVE_STEP_PERCENT     (20)
 #define HOLD_TO_APPROVE_STEP_DURATION_MS (300)
 #define HOLD_TO_APPROVE_FIRST_STEP       (1)

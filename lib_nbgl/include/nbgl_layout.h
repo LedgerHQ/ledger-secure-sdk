@@ -124,6 +124,36 @@ extern "C" {
 #define ICON_TITLE_MARGIN      16
 #define TITLE_DESC_MARGIN      12
 
+#elif defined(TARGET_APOLLO)
+#define NB_MAX_SUGGESTION_BUTTONS         8
+// only 2 buttons are visible at the same time on Apex
+#define NB_MAX_VISIBLE_SUGGESTION_BUTTONS 2
+#define TOUCHABLE_HEADER_BAR_HEIGHT       60
+#define SMALL_FOOTER_HEIGHT               60
+#define SIMPLE_FOOTER_HEIGHT              60
+#define SMALL_CENTERING_HEADER            24
+#define MEDIUM_CENTERING_HEADER           40
+#define LARGE_CENTERING_HEADER            60
+#define MEDIUM_CENTERING_FOOTER           40
+#define LONG_PRESS_BUTTON_HEIGHT          88
+#define UP_FOOTER_BUTTON_HEIGHT           88
+#define ACTION_AND_FOOTER_FOOTER_HEIGHT   128
+#define BOTH_ROUNDED_FOOTER_HEIGHT        148
+
+#define LIST_ITEM_MIN_TEXT_HEIGHT   SMALL_ICON_SIZE
+#define LIST_ITEM_PRE_HEADING       22
+#define LIST_ITEM_PRE_HEADING_LARGE 22
+#define LIST_ITEM_HEADING_SUB_TEXT  8
+
+#define PRE_TAG_VALUE_MARGIN   0
+#define INTER_TAG_VALUE_MARGIN 16
+// width & height for progress bar
+#define PROGRESSBAR_WIDTH      78
+#define PROGRESSBAR_HEIGHT     8
+#define BACK_KEY_WIDTH         56
+#define ICON_TITLE_MARGIN      16
+#define TITLE_DESC_MARGIN      12
+
 #else  // TARGETS
 #error Undefined target
 #endif  // TARGETS

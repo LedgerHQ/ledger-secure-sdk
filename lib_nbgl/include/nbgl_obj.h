@@ -36,6 +36,8 @@ extern "C" {
 #define KEYBOARD_KEY_HEIGHT 72
 #elif defined(TARGET_APEX)
 #define KEYBOARD_KEY_HEIGHT 51
+#elif defined(TARGET_APOLLO)
+#define KEYBOARD_KEY_HEIGHT 51
 #endif  // TARGETS
 
 // index of keys for keyMask field of nbgl_keyboard_t
@@ -65,6 +67,8 @@ extern "C" {
 #define KEYPAD_KEY_HEIGHT 88
 #elif defined(TARGET_APEX)
 #define KEYPAD_KEY_HEIGHT 60
+#elif defined(TARGET_APOLLO)
+#define KEYPAD_KEY_HEIGHT 60
 #endif  // TARGETS
 #else   // SCREEN_SIZE_WALLET
 #define KEYPAD_WIDTH  114
@@ -83,6 +87,9 @@ extern "C" {
 #elif defined(TARGET_APEX)
 #define BORDER_MARGIN          16
 #define VERTICAL_BORDER_MARGIN 24
+#elif defined(TARGET_APOLLO)
+#define BORDER_MARGIN          16
+#define VERTICAL_BORDER_MARGIN 24
 #endif  // TARGETS
 
 // Back button header height
@@ -91,6 +98,8 @@ extern "C" {
 #elif defined(TARGET_FLEX)
 #define BACK_BUTTON_HEADER_HEIGHT 96
 #elif defined(TARGET_APEX)
+#define BACK_BUTTON_HEADER_HEIGHT 60
+#elif defined(TARGET_APOLLO)
 #define BACK_BUTTON_HEADER_HEIGHT 60
 #endif  // TARGETS
 
@@ -120,6 +129,9 @@ extern "C" {
 #elif defined(TARGET_APEX)
 #define SPINNER_WIDTH  40
 #define SPINNER_HEIGHT 32
+#elif defined(TARGET_APOLLO)
+#define SPINNER_WIDTH  40
+#define SPINNER_HEIGHT 32
 #endif  // TARGETS
 
 // width for indicator
@@ -132,6 +144,9 @@ extern "C" {
 #elif defined(TARGET_APEX)
 #define STEPPER_2_PAGES_WIDTH 108
 #define STEPPER_N_PAGES_WIDTH 104
+#elif defined(TARGET_APOLLO)
+#define STEPPER_2_PAGES_WIDTH 108
+#define STEPPER_N_PAGES_WIDTH 104
 #endif  // TARGETS
 
 // width & height for radio button
@@ -142,6 +157,9 @@ extern "C" {
 #define RADIO_WIDTH  40
 #define RADIO_HEIGHT 40
 #elif defined(TARGET_APEX)
+#define RADIO_WIDTH  24
+#define RADIO_HEIGHT 24
+#elif defined(TARGET_APOLLO)
 #define RADIO_WIDTH  24
 #define RADIO_HEIGHT 24
 #endif  // TARGETS
