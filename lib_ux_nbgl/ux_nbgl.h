@@ -23,7 +23,9 @@
 #include "os_task.h"
 #include "nbgl_screen.h"
 #include "nbgl_touch.h"
+#ifndef IS_ARGO_WALLET
 #include "seproxyhal_protocol.h"
+#endif
 
 #include <string.h>
 

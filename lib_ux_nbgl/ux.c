@@ -16,7 +16,9 @@
  *  limitations under the License.
  ********************************************************************************/
 
+#ifndef IS_ARGO_WALLET
 #include "seproxyhal_protocol.h"
+#endif
 #include "ux.h"
 #include "nbgl_touch.h"
 #include "nbgl_buttons.h"
