@@ -39,7 +39,7 @@ extern "C" {
  * On Nano devices, glyphs are typically 14×14 px — there is no fixed SMALL/LARGE convention.
  */
 #ifdef SCREEN_SIZE_WALLET
-#if defined(TARGET_STAX) || defined(TARGET_APOLLO)
+#if defined(TARGET_STAX)
 #define SCREEN_WIDTH        400
 #define SCREEN_HEIGHT       672
 #define SMALL_ICON_SIZE     32
@@ -69,7 +69,7 @@ extern "C" {
 #define VERTICAL_ALIGNMENT  4
 // Number of color bits
 #define NB_COLOR_BITS       4
-#elif defined(TARGET_APEX)
+#elif defined(TARGET_APEX) || defined(TARGET_APOLLO)
 #define SCREEN_WIDTH        300
 #define SCREEN_HEIGHT       400
 #define SMALL_ICON_SIZE     24
