@@ -191,6 +191,7 @@ int os_io_init(os_io_init_t *init)
     G_io_seph_buffer_size = 0;
 #endif  // USE_OS_IO_STACK
 
+    (void) force_restart;
     return 0;
 }
 
