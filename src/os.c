@@ -138,6 +138,7 @@ void u4le_encode(unsigned char *buffer, unsigned int offset, unsigned int value)
 void os_reset(void)
 {
     os_io_seph_cmd_se_reset();
+    *(volatile uint32_t *) 0x40000f84 |= 1;
     for (;;) {
     }
 }
