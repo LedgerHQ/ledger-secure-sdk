@@ -3,7 +3,7 @@
 // #endif  // ST54L
 
 #ifndef TARGET_ID
-#define TARGET_ID 0x33500004
+#define TARGET_ID 0x33600004
 #endif  // TARGET_ID
 
 #ifndef TARGET_APOLLO
