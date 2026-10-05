@@ -137,8 +137,12 @@ void u4le_encode(unsigned char *buffer, unsigned int offset, unsigned int value)
 
 void os_reset(void)
 {
-    os_io_seph_cmd_se_reset();
+#ifdef IS_ARGO_WALLET
+    // FIXME THIS JUST A TEMPORARY KLUDGE
     *(volatile uint32_t *) 0x40000f84 |= 1;
+#else
+    os_io_seph_cmd_se_reset();
+#endif
     for (;;) {
     }
 }
