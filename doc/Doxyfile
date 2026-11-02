@@ -828,6 +828,9 @@ INPUT                  = \
                          app_features/address_book/include \
                          app_features/address_book/src \
                          app_features/common/include \
+                         app_features/gating/doc \
+                         app_features/gating/include \
+                         app_features/gating/src \
                          app_features/transaction_check/doc \
                          app_features/transaction_check/include \
                          app_features/transaction_check/src \
@@ -2234,7 +2237,9 @@ PREDEFINED             = NBGL_KEYBOARD \
                          HAVE_ADDRESS_BOOK \
                          HAVE_ADDRESS_BOOK_LEDGER_ACCOUNT \
                          HAVE_TX_CHECK \
-                         HAVE_TX_CHECK_APDU
+                         HAVE_TX_CHECK_APDU \
+                         HAVE_GATING \
+                         HAVE_GATING_APDU
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this
 # tag can be used to specify a list of macro names that should be expanded. The

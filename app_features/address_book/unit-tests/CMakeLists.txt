@@ -120,4 +120,5 @@ ledger_unit_tests_add_test(
                  ${LEDGER_SDK_ROOT}/lib_nbgl/include/nbgl_use_case.h
     INCLUDE_DIRS ${AB_INCLUDE_DIRS}
     COMPILE_DEFS ${AB_COMPILE_DEFS}
+    COMPILE_OPTIONS -UHAVE_GATING
 )
