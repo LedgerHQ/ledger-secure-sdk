@@ -33,6 +33,7 @@ and optionally `coverage.xml` (Cobertura) if `lcov_cobertura` is installed.
 | Directory                           | Module under test                                     |
 |-------------------------------------|-------------------------------------------------------|
 | `app_features/address_book/unit-tests/` | Address Book APDU handlers (TLV parsing and UI flows) |
+| `app_features/gating/unit-tests/`   | Gating descriptor reception and prelude display       |
 | `io_legacy/unit-tests/`             | Legacy IO: one pending command at a time, CTAP cancel |
 | `lib_alloc/unit-tests/`             | Dynamic memory allocator and utility wrappers         |
 | `lib_bagl/unit-tests/`              | BAGL label animations (classic and circular tickers)  |

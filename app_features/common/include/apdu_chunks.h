@@ -41,6 +41,7 @@ typedef enum {
 typedef enum {
     APDU_CHUNKS_OWNER_ADDRESS_BOOK = 1,
     APDU_CHUNKS_OWNER_TRANSACTION_CHECK,
+    APDU_CHUNKS_OWNER_GATING,
 } apdu_chunks_owner_t;
 
 /* Exported defines   --------------------------------------------------------*/

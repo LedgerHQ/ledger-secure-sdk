@@ -17,6 +17,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include <string.h>
 #include "os_helpers.h"
+#include "os_math.h"
 #include "os_print.h"
 #include "os_utils.h"
 #include "apdu_chunks.h"
@@ -26,8 +27,11 @@
 #if defined(HAVE_TX_CHECK)
 #include "transaction_check.h"
 #endif
+#if defined(HAVE_GATING)
+#include "gating.h"
+#endif
 
-#if defined(HAVE_ADDRESS_BOOK) || defined(HAVE_TX_CHECK)
+#if defined(HAVE_ADDRESS_BOOK) || defined(HAVE_TX_CHECK) || defined(HAVE_GATING)
 
 /* Private defines------------------------------------------------------------*/
 #if defined(HAVE_ADDRESS_BOOK)
@@ -40,10 +44,14 @@
 #else
 #define TX_CHECK_CHUNKS_SIZE 0
 #endif
+#if defined(HAVE_GATING)
+#define GATING_CHUNKS_SIZE GATING_MAX_PAYLOAD_SIZE
+#else
+#define GATING_CHUNKS_SIZE 0
+#endif
 
 /** Largest payload among the enabled features. */
-#define APDU_CHUNKS_BUFFER_SIZE \
-    ((AB_CHUNKS_SIZE > TX_CHECK_CHUNKS_SIZE) ? AB_CHUNKS_SIZE : TX_CHECK_CHUNKS_SIZE)
+#define APDU_CHUNKS_BUFFER_SIZE MAX(MAX(AB_CHUNKS_SIZE, TX_CHECK_CHUNKS_SIZE), GATING_CHUNKS_SIZE)
 
 /* Private variables ---------------------------------------------------------*/
 static uint8_t             s_chunk_buf[APDU_CHUNKS_BUFFER_SIZE] = {0};
@@ -114,4 +122,4 @@ apdu_chunks_status_t apdu_chunks_reassemble(apdu_chunks_owner_t owner,
     s_chunk_total = 0;
     return APDU_CHUNKS_COMPLETE;
 }
-#endif  // HAVE_ADDRESS_BOOK || HAVE_TX_CHECK
+#endif  // HAVE_ADDRESS_BOOK || HAVE_TX_CHECK || HAVE_GATING
