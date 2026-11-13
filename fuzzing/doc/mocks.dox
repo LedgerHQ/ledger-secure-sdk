@@ -159,7 +159,8 @@ APDU**, and one approval allows one signature. Address verification
 (`nbgl_useCaseAddressReview`), warning choices and the start of a streaming
 review are not approvals; `nbgl_useCaseReviewStreamingFinish` is. A rejected
 review withdraws any earlier approval of the APDU. A violation prints
-`==fuzz== ORACLE: ...` and aborts, so libFuzzer writes a crash artifact.
+`==fuzz== ORACLE: ...` and aborts, so libFuzzer writes a crash artifact and
+KLEE an `.abort.err` test case.
 
 The sequence harness arms the oracles for every input. Library targets with
 their own entry leave them off unless they call `fuzz_oracle_begin_input()`.

@@ -3,12 +3,16 @@
  * @brief lib_alloc backed by the host allocator, for bug detection.
  *
  * The real mem_alloc() carves chunks out of one static pool, so an overflow
- * from one chunk into the next is invisible to ASan. Here every chunk is its
- * own malloc() block: ASan reports the overflow or use-after-free at the
- * faulting access.
+ * from one chunk into the next is invisible to ASan, and under KLEE a symbolic
+ * size turns its chunk walk into address-resolution queries over the whole
+ * pool. Here every chunk is its own malloc() block: ASan reports the overflow
+ * or use-after-free at the faulting access, and KLEE gets concrete addresses
+ * and reports the same bugs as memory errors.
  *
- * Reached through -Wl,--wrap=mem_* in the <target>_hostmem fuzz variant. The
- * arena variant keeps the real allocator, so pool-exhaustion paths stay covered.
+ * Reached through -Wl,--wrap=mem_* in the <target>_hostmem fuzz variant, and
+ * through the IR rename of __wrap_X to X in the symbolic build (see
+ * ledger_harness_harden_sym_target()). The arena variant keeps the real allocator, so
+ * pool-exhaustion paths stay covered.
  *
  * Like the real mem_free(), freeing a pointer this allocator does not own is
  * ignored: Absolution can restore a stale pointer from the prefix, and app
