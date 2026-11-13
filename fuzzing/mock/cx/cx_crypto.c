@@ -4,6 +4,9 @@
  * The four signing/keygen entry points are reached through -Wl,--wrap (see
  * ledger_harness_harden_fuzz_target), hence the __wrap_ prefixes: a wrap is explicit and
  * order-independent, where a second definition would depend on link order.
+ *
+ * Private keys go through fuzz_secret_fill() (see fuzz_secret.h); public keys and
+ * signatures stay constants, so they never depend on the key.
  */
 
 #include <string.h>
@@ -13,6 +16,7 @@
 #include "os.h"
 #include "fuzz_env.h"
 #include "fuzz_oracle.h"
+#include "fuzz_secret.h"
 
 bolos_err_t os_perso_get_master_key_identifier(uint8_t *identifier, size_t identifier_length)
 {
@@ -32,7 +36,7 @@ void os_perso_derive_node_with_seed_key(unsigned int        mode __attribute__((
                                         unsigned int        seed_key_length __attribute__((unused)))
 {
     if (privateKey != NULL) {
-        memset(privateKey, 0x42, 64);
+        fuzz_secret_fill(privateKey, 64, 0x42);
     }
     if (chain != NULL) {
         memset(chain, 0, 32);
@@ -46,7 +50,7 @@ void os_perso_derive_node_bip32(cx_curve_t          curve __attribute__((unused)
                                 unsigned char      *chain)
 {
     if (privateKey != NULL) {
-        memset(privateKey, 0x42, 64);
+        fuzz_secret_fill(privateKey, 64, 0x42);
     }
     if (chain != NULL) {
         memset(chain, 0, 32);
@@ -59,7 +63,7 @@ void os_perso_derive_eip2333(cx_curve_t          curve __attribute__((unused)),
                              unsigned char      *privateKey)
 {
     if (privateKey != NULL) {
-        memset(privateKey, 0x42, 32);
+        fuzz_secret_fill(privateKey, 32, 0x42);
     }
 }
 
@@ -109,7 +113,7 @@ cx_err_t __wrap_bip32_derive_with_seed_init_privkey_256(unsigned int derivation_
         memset(privkey, 0, sizeof(*privkey));
         privkey->curve = CX_CURVE_256K1;
         privkey->d_len = 32;
-        memset(privkey->d, 0x01, 32);
+        fuzz_secret_fill(privkey->d, 32, 0x01);
     }
     if (chain_code != NULL) {
         memset(chain_code, 0, 32);

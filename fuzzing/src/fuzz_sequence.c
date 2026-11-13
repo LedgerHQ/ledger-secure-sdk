@@ -2,15 +2,19 @@
  * @file fuzz_sequence.c
  * @brief The SDK-owned session loop; see fuzz_sequence.h.
  *
- * Linked into every sequence target ledger_harness_add_app() creates: libFuzzer
- * calls ledger_harness_entry() from the generated fuzzer.c.
+ * Linked into every target ledger_harness_add_app() creates, for both engines:
+ * libFuzzer calls ledger_harness_entry() from the generated fuzzer.c, KLEE from
+ * the generated symbolic.c. Nothing here depends on the engine, except the
+ * seed masks of a seeded KLEE run (absolution_sym_prepare()).
  */
 
 #include <setjmp.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "fuzz_defs.h"
 #include "fuzz_oracle.h"
+#include "fuzz_secret.h"
 #include "fuzz_sequence.h"
 #include "os_io.h" /* G_io_tx_buffer */
 
@@ -64,6 +68,9 @@ static void fuzz_dispatch(fuzz_step_t *step)
         if (fuzz_oracle_status_matches_sw) {
             fuzz_oracle_check_status(fuzz_io_last_sw());
         }
+        /* Whole buffer: the response length does not come back from app_handle(). */
+        fuzz_secret_check_buffer("the APDU response", G_io_tx_buffer, sizeof(G_io_tx_buffer));
+        fuzz_secret_end_step();
     }
     fuzz_trace_step(step, sw);
 }
@@ -138,6 +145,45 @@ static void fuzz_scenario_run(void)
     }
 }
 
+#if defined(ABSOLUTION_KLEE) && defined(FUZZ_SYM_SEED_MASKS)
+void klee_make_symbolic(void *addr, size_t nbytes, const char *name);
+
+/**
+ * @brief LEDGER_SYM_SEED_MASKS: keep only the bytes a seed's mask names symbolic.
+ *
+ * Each seed carries a second KLEE object, fuzz_sym_mask, one bit per byte of
+ * the input (prefix included, least significant bit first); input_to_ktest.py
+ * --windows writes it. Every byte whose bit is clear takes the seed's value,
+ * so KLEE replays the session at concrete speed and forks only on the bytes
+ * the mask keeps. The seed writer leaves step selectors, lengths and TLV
+ * framing out of the mask, so the session keeps the shape the seed gave it.
+ * Absolution's driver calls this before it copies the prefix into the
+ * globals, so they take the seed's values too. Without seeds every byte would
+ * take an arbitrary value, which is why only seeded runs build this.
+ */
+void absolution_sym_prepare(uint8_t *input, size_t globals_size, size_t apdu_size)
+{
+    const size_t n         = globals_size + apdu_size;
+    const size_t mask_size = (n + 7) / 8;
+    /* klee_make_symbolic() needs an object of exactly the mask's size. */
+    uint8_t *mask = malloc(mask_size);
+    if (mask == NULL) {
+        return;
+    }
+    klee_make_symbolic(mask, mask_size, "fuzz_sym_mask");
+    /* Written back, so every later read of the mask is concrete. */
+    for (size_t i = 0; i < mask_size; i++) {
+        mask[i] = (uint8_t) fuzz_sym_concrete(mask[i]);
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (!((mask[i / 8] >> (i % 8)) & 1)) {
+            input[i] = (uint8_t) fuzz_sym_concrete(input[i]);
+        }
+    }
+    free(mask);
+}
+#endif
+
 static void fuzz_run(const uint8_t *data, size_t size)
 {
     fuzz_cursor_t cur = {.ptr = data, .left = size};
@@ -183,5 +229,7 @@ int ledger_harness_entry(const uint8_t *data, size_t size)
         fuzz_run(data, size);
     }
     fuzz_run_cleanup();
+    /* A shadow that unwound through os_sched_exit() ends here. */
+    fuzz_secret_end_step();
     return 0;
 }

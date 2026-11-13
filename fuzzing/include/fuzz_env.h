@@ -6,8 +6,8 @@
  * A real session depends on more than the APDUs: the user approves or rejects,
  * a certificate may be missing, the secure element may refuse a key, and the
  * app's settings change which paths exist at all. The sequence harness reads
- * these from the first @ref FUZZ_ENV_LEN bytes of every input, so the fuzzer
- * drives them like any other input instead of Absolution having to sample a
+ * these from the first @ref FUZZ_ENV_LEN bytes of every input, so the fuzzer and
+ * KLEE drive them like any other input instead of Absolution having to sample a
  * mock's private global.
  *
  * | byte | meaning                                                         |

@@ -7,7 +7,7 @@
 # keeps such exports from an earlier app, and the entry points used to fall back
 # on them: `--app-dir B` with APP_FUZZ_SUBDIR=tests/fuzzing left over from app A
 # looked for A's layout in B and stopped with "app fuzzing directory not found".
-# app-campaign.sh and replay-coverage.sh therefore call
+# app-campaign.sh, sym-campaign.sh and replay-coverage.sh therefore call
 # use_app_location before sourcing app-common.sh.
 #
 #   use_app_location CLI_APP_DIR CLI_FUZZ_SUBDIR

@@ -38,14 +38,17 @@ rest are wired in by the campaign and CI.
 | Script | Purpose |
 |--------|---------|
 | `app-campaign.sh`   | Run a full libFuzzer campaign (@ref fuzzing_running) |
-| `replay-coverage.sh`| Replay corpus inputs through a coverage binary into an llvm-cov report; sourced by `app-campaign.sh`, or run on its own |
+| `sym-campaign.sh`   | Run the KLEE symbolic campaign on every `symbolic = true` target |
+| `replay-coverage.sh`| Replay corpus and KLEE `.ktest` inputs through a coverage binary into one llvm-cov report; shared by both campaigns |
+| `ktest_to_input.py` | Extract a KLEE `.ktest` test case into a harness corpus input |
+| `input_to_ktest.py` | Turn corpus inputs into KLEE `.ktest` seeds that replay the same session (`sym-campaign.sh --seeds-from`) |
 | `corpus.py`         | Pack/unpack a corpus archive, or `promote` one to `base-corpus.zip` (@ref fuzzing_corpus) |
 | `fuzz_manifest.py`  | Parse and validate the manifest; emit shell config, dictionary, and compat key |
 | `seeds.py`          | Generate the seed corpus from the manifest (generic + app custom) |
 | `cfl-build.sh`      | Shared ClusterFuzzLite build (@ref fuzzing_ci) |
 | `invariant.py`      | Deprecated: syncs the committed `.zon` of apps still on `LedgerAppFuzz.cmake` (`cfl-build.sh` only) |
 | `app-common.sh`     | Sourced by the entry points: toolchain discovery, build/corpus helpers, and the manifest-derived configuration |
-| `app-location.sh`   | Sourced by `app-campaign.sh` and `replay-coverage.sh`: the app comes from `--app-dir` / `--fuzz-subdir`, never from exported `APP_DIR` / `APP_FUZZ_SUBDIR` |
+| `app-location.sh`   | Sourced by the three entry points: the app comes from `--app-dir` / `--fuzz-subdir`, never from exported `APP_DIR` / `APP_FUZZ_SUBDIR` |
 | `fuzz_seed_utils.py`| Importable helpers for an app's own seed generator (prefix size, seed prefix, control bytes) |
 
 @section ref_env Environment variables

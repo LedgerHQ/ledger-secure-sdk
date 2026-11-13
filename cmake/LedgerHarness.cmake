@@ -1,7 +1,7 @@
 #######################################################################
 #                         LedgerHarness setup                         #
 #######################################################################
-# Fuzzing (libFuzzer) of SDK-based apps, with
+# Fuzzing (libFuzzer) and symbolic execution (KLEE) of SDK-based apps, with
 # Absolution generating the state model. See USAGE.md, section 2.
 include_guard()
 
@@ -36,6 +36,39 @@ option(LEDGER_FUZZ_HOSTMEM
 
 set(LEDGER_FUZZ_SDK_ZERO_SYMBOLS      "${LEDGER_FUZZ_DIR}/invariants/sdk-zero-symbols.txt")
 set(LEDGER_FUZZ_SEQUENCE_ZERO_SYMBOLS "${LEDGER_FUZZ_DIR}/invariants/sequence-zero-symbols.txt")
+
+# Symbolic lane (KLEE). Off by default: it needs a clang/llvm matching KLEE's.
+option(LEDGER_SYM "Also create sym_<target> KLEE targets for manifest targets with symbolic = true" OFF)
+set(LEDGER_SYM_TOOLCHAIN_BIN "" CACHE PATH
+    "clang/llvm-link bin dir emitting bitcode KLEE understands (LLVM 13 for KLEE 3.x)")
+set(LEDGER_SYM_LD_LIBRARY_PATH "" CACHE STRING "LD_LIBRARY_PATH for that toolchain and KLEE")
+set(LEDGER_SYM_KLEE_COMMAND "klee" CACHE STRING "KLEE launcher, e.g. 'snap run klee'")
+set(LEDGER_SYM_MAX_TIME 300 CACHE STRING "KLEE --max-time, in seconds, of sym_<target>_klee")
+set(LEDGER_SYM_KLEE_ARGS "" CACHE STRING
+    "KLEE flags replacing LEDGER_SYM_KLEE_DEFAULT_ARGS (--max-time stays LEDGER_SYM_MAX_TIME); empty keeps them")
+set(LEDGER_SYM_SEED_DIR "" CACHE PATH
+    "KLEE seeds: <dir>/<target>/*.ktest, passed as --seed-dir (sym-campaign.sh --seeds-from fills it); empty: none")
+set(LEDGER_SYM_SEED_TIME "" CACHE STRING
+    "KLEE --seed-time in seconds with LEDGER_SYM_SEED_DIR; empty or 0: until every seed has run")
+option(LEDGER_SYM_SEED_MASKS
+    "sym_<target>: replay each seed concretely except the bytes its fuzz_sym_mask names (seeded runs only)" OFF)
+set(LEDGER_SYM_JOBS 1 CACHE STRING
+    "sym_<target>_klee: KLEE jobs run side by side, job k on the seeds in LEDGER_SYM_SEED_DIR/<target>/<k> (seeded runs only)")
+set(LEDGER_SYM_SEED_SLICE 0 CACHE STRING
+    "sym_<target>_klee: seconds each seed runs alone in its own KLEE process, one after another (seeded runs only); 0: a job runs its seeds side by side")
+# Absolution's defaults, owned here so the seed flags can be added to them.
+# --watchdog lets --max-time and --max-solver-time preempt a blocked solver query.
+# --max-static-fork-pct: past the seeds, an instruction that has made over 10% of
+# the forks follows one side, so a loop over symbolic bytes cannot fill
+# --max-memory, past which KLEE kills states at random.
+# --inline-threshold=-5000: --optimize then inlines only single-caller functions
+# of up to about 2,000 instructions, not every handler into the APDU dispatcher,
+# whose registers each forked state copies.
+# The jobs of a run split LEDGER_SYM_MAX_MEMORY_MB between them (--max-memory).
+set(LEDGER_SYM_KLEE_DEFAULT_ARGS
+    --libc=uclibc --emit-all-errors --optimize --watchdog --max-solver-time=30
+    --max-static-fork-pct=0.1 --inline-threshold=-5000)
+set(LEDGER_SYM_MAX_MEMORY_MB 8000)
 
 # Resolves the -fsanitize= set: mirror CFL's CFLAGS/LIB_FUZZING_ENGINE, else the SANITIZER var, else fuzzer,address; mirroring stops clang rejecting conflicting sanitizer combos.
 function(_ledger_harness_resolve_sanitizers out_var)
@@ -266,6 +299,119 @@ function(ledger_harness_add_fuzz_target)
 endfunction()
 
 #######################################################################
+#                    ledger_harness_harden_sym_target                 #
+#######################################################################
+# The symbolic counterpart of ledger_harness_harden_fuzz_target(): the same
+# wraps, as IR renames of the mocks' __wrap_X, plus the host allocator, and the
+# SDK and app mocks in the override tier.
+function(ledger_harness_harden_sym_target target)
+  set_property(TARGET ${target} APPEND PROPERTY ABSOLUTION_WRAP
+    ${LEDGER_FUZZ_WRAPS} ${LEDGER_FUZZ_HOSTMEM_WRAPS})
+  set_property(TARGET ${target} APPEND PROPERTY ABSOLUTION_TIER_MOCK "fuzzing/mock/")
+endfunction()
+
+#######################################################################
+#                     ledger_harness_add_sym_target                   #
+#######################################################################
+# sym_<NAME>: the same sources, model and entry as the fuzz target <NAME>,
+# compiled to one KLEE bitcode module; sym_<NAME>_klee runs it. INPUT_SIZE is
+# the symbolic harness input (after the Absolution prefix). CONV_FILES are app
+# source basenames that also abort on a silent integer truncation or sign change.
+function(ledger_harness_add_sym_target)
+  cmake_parse_arguments(S
+    "SEQUENCE"
+    "NAME;HARNESS;ENTRY;INVARIANT;INPUT_SIZE"
+    "SOURCES;EXTRA_SOURCES;INCLUDE_DIRECTORIES;COMPILE_DEFINITIONS;ZERO_SYMBOLS;LENIENT_ZERO_SYMBOLS;DOMAIN_OVERRIDES;CONV_FILES"
+    ${ARGN})
+  if(NOT LEDGER_SYM_TOOLCHAIN_BIN)
+    message(FATAL_ERROR "LEDGER_SYM=ON needs -DLEDGER_SYM_TOOLCHAIN_BIN=<clang+llvm bin dir matching KLEE>")
+  endif()
+  _ledger_harness_model_defaults(S)
+  separate_arguments(_klee_cmd UNIX_COMMAND "${LEDGER_SYM_KLEE_COMMAND}")
+  if(NOT LEDGER_SYM_JOBS MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "LEDGER_SYM_JOBS must be a positive integer, got '${LEDGER_SYM_JOBS}'")
+  endif()
+  set(_jobs 1)
+  set(_seed_dir "${LEDGER_SYM_SEED_DIR}/${S_NAME}")
+  if(LEDGER_SYM_JOBS GREATER 1)
+    if(LEDGER_SYM_SEED_DIR)
+      set(_jobs ${LEDGER_SYM_JOBS})
+      string(APPEND _seed_dir "/@JOB@")
+    else()
+      message(WARNING "LEDGER_SYM_JOBS=${LEDGER_SYM_JOBS} needs LEDGER_SYM_SEED_DIR: "
+        "unseeded jobs would all run the same search, so sym_${S_NAME}_klee runs one")
+    endif()
+  endif()
+  # Only when set: Absolution releases before KLEE_SEED_SLICE do not know it.
+  set(_slice_arg "")
+  if(LEDGER_SYM_SEED_DIR AND LEDGER_SYM_SEED_SLICE)
+    set(_slice_arg KLEE_SEED_SLICE ${LEDGER_SYM_SEED_SLICE})
+  endif()
+  if(LEDGER_SYM_KLEE_ARGS)
+    separate_arguments(_klee_flags UNIX_COMMAND "${LEDGER_SYM_KLEE_ARGS}")
+  else()
+    math(EXPR _job_memory "${LEDGER_SYM_MAX_MEMORY_MB} / ${_jobs}")
+    set(_klee_flags ${LEDGER_SYM_KLEE_DEFAULT_ARGS} "--max-memory=${_job_memory}")
+  endif()
+  if(LEDGER_SYM_SEED_DIR)
+    # A seed holds only the input: objects the mocks make symbolic later
+    # (fuzz_secret.c) start at zero instead of ending the seeded path.
+    list(APPEND _klee_flags "--seed-dir=${_seed_dir}" --allow-seed-extension)
+    # At --max-time KLEE writes a test per live state, about one a second, and
+    # the watchdog kills it long before the thousands of states seeds leave are
+    # done. Only states that reached new code get a test, plus the seeds' own
+    # states and every error path.
+    list(APPEND _klee_flags --only-output-states-covering-new)
+    if(LEDGER_SYM_SEED_TIME)
+      list(APPEND _klee_flags "--seed-time=${LEDGER_SYM_SEED_TIME}s")
+    endif()
+  endif()
+  if(LEDGER_SYM_SEED_MASKS AND S_SEQUENCE)
+    list(APPEND S_COMPILE_DEFINITIONS FUZZ_SYM_SEED_MASKS)
+  endif()
+  # SDK tier: sources under this SDK checkout, whatever its directory name, plus
+  # the SDK files generated in the build dir.
+  get_filename_component(_sdk_dir "${LEDGER_HARNESS_DIR}/.." ABSOLUTE)
+  string(REGEX REPLACE "([][+.*()^$?|\\\\{}])" "\\\\\\1" _sdk_dir "${_sdk_dir}")
+
+  absolution_add_symbolic_target(
+    NAME                  sym_${S_NAME}
+    TARGETS               ${S_SOURCES}
+    EXTRA_SOURCES         ${S_EXTRA_SOURCES}
+    HARNESS               ${S_HARNESS}
+    ENTRY                 ${S_ENTRY}
+    INVARIANT             ${S_INVARIANT}
+    ZERO_SYMBOLS          ${S_ZERO_SYMBOLS}
+    LENIENT_ZERO_SYMBOLS  ${S_LENIENT_ZERO_SYMBOLS}
+    DOMAIN_OVERRIDES      ${S_DOMAIN_OVERRIDES}
+    APDU_SIZE             ${S_INPUT_SIZE}
+    INCLUDE_DIRECTORIES   ${S_INCLUDE_DIRECTORIES}
+    COMPILE_DEFINITIONS   ${S_COMPILE_DEFINITIONS}
+    LINK_LIBRARIES        secure_sdk
+    # UB aborts at its site, so KLEE reports it as an error path.
+    UBSAN
+    CONV_FILES            ${S_CONV_FILES}
+    # A symbolic address is never a meaningful input: unconstrained pointer
+    # globals stay NULL instead of making the solver resolve wild pointers.
+    SKIP_POINTERS
+    # -O1 lowers memset/memcpy of large contexts to llvm.mem* intrinsics, which
+    # KLEE runs atomically instead of interpreting uclibc byte by byte.
+    BITCODE_OPT           -O1
+    BITCODE_TOOLCHAIN_BIN ${LEDGER_SYM_TOOLCHAIN_BIN}
+    LD_LIBRARY_PATH       ${LEDGER_SYM_LD_LIBRARY_PATH}
+    KLEE_COMMAND          ${_klee_cmd}
+    KLEE_MAX_TIME         ${LEDGER_SYM_MAX_TIME}
+    KLEE_JOBS             ${_jobs}
+    ${_slice_arg}
+    KLEE_ARGS             ${_klee_flags}
+    TIER_SDK_MATCH        "^${_sdk_dir}/" "/ledger-secure-sdk/"
+    # Same reason as ledger_harness_add_fuzz_target().
+    NO_POST_CHECK
+  )
+  ledger_harness_harden_sym_target(sym_${S_NAME})
+endfunction()
+
+#######################################################################
 #                        ledger_harness_add_app                       #
 #######################################################################
 # Builds every target of an app's fuzz manifest:
@@ -283,7 +429,7 @@ endfunction()
 #   fuzz_commands.gen.c/.h  (sequence targets, configure time)
 #   <target>.dict           libFuzzer dictionary (configure time)
 #   seeds/                  seed corpus (build time, needs the Absolution prefix)
-# plus <target>_hostmem (LEDGER_FUZZ_HOSTMEM).
+# plus <target>_hostmem (LEDGER_FUZZ_HOSTMEM) and sym_<target> (LEDGER_SYM).
 #
 # Like ledger_unit_tests_add_test(), each target is registered with CTest:
 # <target>_seeds replays the seeds (a crash fails it) and <target>_selftest runs
@@ -343,12 +489,14 @@ function(ledger_harness_add_app)
     _lh_manifest(--dict "${_manifest}" "${_dir}/${_t}.dict" --fuzzer ${_t})
 
     set(_fuzz_extra "")
+    set(_sym_extra "")
     set(_incs ${H_INCLUDE_DIRECTORIES})
     set(_seq "")
     set(_hostmem "")
     if(${_p}SEQUENCE)
       _lh_manifest(--gen-tables "${_manifest}" "${_dir}/fuzz_commands.gen.c" --fuzzer ${_t})
-      set(_fuzz_extra "${LEDGER_FUZZ_DIR}/src/fuzz_sequence.c" "${_dir}/fuzz_commands.gen.c"
+      set(_sym_extra "${LEDGER_FUZZ_DIR}/src/fuzz_sequence.c" "${_dir}/fuzz_commands.gen.c")
+      set(_fuzz_extra ${_sym_extra}
         "${LEDGER_FUZZ_DIR}/src/fuzz_sequence_mutator.c"
         "${LEDGER_FUZZ_TLV_MUTATOR_SOURCE}")
       list(APPEND _incs "${_dir}")
@@ -413,6 +561,21 @@ function(ledger_harness_add_app)
                        $<TARGET_FILE:${_t}> "${_dir}/seeds"
                        --must-reach ${${_p}MUST_REACH} ${_canary} ${_enum})
       set_tests_properties(${_t}_selftest PROPERTIES ENVIRONMENT "${_san_env}")
+    endif()
+
+    if(LEDGER_SYM AND ${_p}SYMBOLIC)
+      ledger_harness_add_sym_target(
+        NAME                ${_t}
+        HARNESS             "${${_p}HARNESS}"
+        ENTRY               ${${_p}ENTRY}
+        INVARIANT           "${${_p}INVARIANT}"
+        INPUT_SIZE          ${${_p}SYM_INPUT_SIZE}
+        CONV_FILES          ${${_p}SYM_CONV_FILES}
+        SOURCES             ${H_SOURCES}
+        EXTRA_SOURCES       ${_sym_extra}
+        INCLUDE_DIRECTORIES ${_incs}
+        COMPILE_DEFINITIONS ${H_COMPILE_DEFINITIONS}
+        ${_seq})
     endif()
   endforeach()
 

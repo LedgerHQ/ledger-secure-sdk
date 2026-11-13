@@ -136,6 +136,10 @@ def _validate_commands(manifest):
             if (not isinstance(t, list) or len(t) != 3 or not all(_is_byte(v) for v in t)
                     or t[1] > t[2]):
                 raise ValueError(f"[tlv.{name}].tags entry {t!r} must be [tag, min_len, max_len]")
+        nested = spec.setdefault("nested", [])
+        if (not isinstance(nested, list) or not all(_is_byte(v) for v in nested)
+                or not set(nested) <= {t[0] for t in tags}):
+            raise ValueError(f"[tlv.{name}].nested must list tags of [tlv.{name}].tags")
 
     names = set()
     for i, c in enumerate(manifest.setdefault("commands", [])):
@@ -218,6 +222,7 @@ def _validate_multi(manifest):
                 raise ValueError(f"target '{name}' is a sequence target but the manifest has no [[commands]]")
             t.setdefault("entry", SEQUENCE_ENTRY)
             t.setdefault("tail_budget", DEFAULT_SEQUENCE_TAIL_BUDGET + header_len)
+            t.setdefault("symbolic", True)
             t["_setup"] = [_parse_hex(f"target '{name}' setup[{j}]", s)
                            for j, s in enumerate(t.setdefault("setup", []))]
             for j, apdu in enumerate(t["_setup"]):
@@ -227,11 +232,19 @@ def _validate_multi(manifest):
         else:
             t.setdefault("entry", "fuzz_entry")
             t.setdefault("tail_budget", DEFAULT_TAIL_BUDGET)
+            t.setdefault("symbolic", False)
             seeds = t.setdefault("seeds", {"ins": [0x01]})
+        # KLEE explores the same input space libFuzzer mutates, so the two lanes compare.
+        t.setdefault("sym_input_size", t["tail_budget"])
         seeds.setdefault("generic", {"enabled": True})
         seeds.setdefault("custom", {"enabled": False})
         seeds.setdefault("inputs", [])
         _int_in(f"target '{name}' tail_budget", t["tail_budget"], 1, 1 << 20)
+        _int_in(f"target '{name}' sym_input_size", t["sym_input_size"], 1, 1 << 16)
+        conv = t.setdefault("sym_conv_files", [])
+        if not isinstance(conv, list) or not all(isinstance(f, str) and f and "/" not in f
+                                                 for f in conv):
+            raise ValueError(f"target '{name}' sym_conv_files must be a list of file basenames")
 
     manifest.setdefault("coverage", {})
     manifest["coverage"].setdefault("exclude_regexes", [])
@@ -274,6 +287,7 @@ def get_target(manifest, fuzzer_name=None):
             "harness_version": t["harness_version"],
             "tail_budget": t["tail_budget"],
             "sequence": t["sequence"],
+            "symbolic": t["symbolic"],
             "must_reach": t["must_reach"],
             "setup": t.get("_setup", []),
         },
@@ -425,6 +439,9 @@ def cmake_export(manifest, manifest_path):
                            ("HARNESS", os.path.join(base, t["harness"])),
                            ("ENTRY", t["entry"]),
                            ("INVARIANT", inv),
+                           ("SYMBOLIC", "ON" if t["symbolic"] else "OFF"),
+                           ("SYM_INPUT_SIZE", t["sym_input_size"]),
+                           ("SYM_CONV_FILES", ";".join(t["sym_conv_files"])),
                            ("SEED_SCRIPT", script),
                            ("MUST_REACH", ";".join(t["must_reach"]))):
             lines.append(f"set({p}{key} {_cmake_quote(value)})")
@@ -443,6 +460,7 @@ def shell_export(view):
     lines.append(f'FUZZER="{target["fuzzer"]}"')
     lines.append(f'TAIL_BUDGET={target.get("tail_budget", DEFAULT_TAIL_BUDGET)}')
     lines.append(f'SEQUENCE={1 if target.get("sequence") else 0}')
+    lines.append(f'SYMBOLIC={1 if target.get("symbolic") else 0}')
 
     key_files = [f'"{f}"' for f in coverage.get("key_files", [])]
     lines.append(f'KEY_FILES_REL=({" ".join(key_files)})')

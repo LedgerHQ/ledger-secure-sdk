@@ -1,6 +1,7 @@
 /* NBGL use-case mocks.
  * fuzz_env.ui_reject (see fuzz_env.h) controls approve/reject callback paths.
- * Reviews report to the signing oracles (fuzz_oracle.h) before they answer.
+ * Reviews report to the signing oracles (fuzz_oracle.h) before they answer, and
+ * what they display to the secret-flow checks (fuzz_secret.h).
  */
 
 #include "nbgl_use_case.h"
@@ -8,6 +9,7 @@
 
 #include "fuzz_env.h"
 #include "fuzz_oracle.h"
+#include "fuzz_secret.h"
 
 static inline bool _nbgl_approve(void)
 {
@@ -17,12 +19,32 @@ static inline bool _nbgl_approve(void)
 /* The operation a streaming review started with, for its later steps. */
 static nbgl_operationType_t fuzz_stream_op;
 
+/* Only where the checks run: reading pairs may call back into the app. */
+static void _nbgl_check_secret(const fuzz_review_t *review)
+{
+    if (!fuzz_secret_active()) {
+        return;
+    }
+    for (size_t i = 0; i < fuzz_review_count(review); i++) {
+        const nbgl_contentTagValue_t *pair = fuzz_review_pair(review, i);
+        if (pair == NULL) {
+            continue;
+        }
+        fuzz_secret_check_string("a review item", pair->item);
+        fuzz_secret_check_string("a review value", pair->value);
+        if (fuzz_review_full_value(pair) != pair->value) {
+            fuzz_secret_check_string("a review full value", fuzz_review_full_value(pair));
+        }
+    }
+}
+
 static bool _nbgl_review(nbgl_operationType_t              op,
                          const nbgl_contentTagValueList_t *pairs,
                          bool                              grants)
 {
     const fuzz_review_t review
         = {.op = op, .pairs = pairs, .approve = _nbgl_approve(), .grants = grants};
+    _nbgl_check_secret(&review);
     fuzz_oracle_review(&review);
     return review.approve;
 }
@@ -86,13 +108,14 @@ void nbgl_useCaseReviewLight(nbgl_operationType_t              operationType,
     }
 }
 
-void nbgl_useCaseAddressReview(const char                       *address __attribute__((unused)),
+void nbgl_useCaseAddressReview(const char                       *address,
                                const nbgl_contentTagValueList_t *additionalTagValueList,
                                const nbgl_icon_details_t        *icon __attribute__((unused)),
                                const char           *reviewTitle __attribute__((unused)),
                                const char           *reviewSubTitle __attribute__((unused)),
                                nbgl_choiceCallback_t choiceCallback)
 {
+    fuzz_secret_check_string("the address on screen", address);
     const bool approve = _nbgl_review(TYPE_OPERATION, additionalTagValueList, false);
     if (choiceCallback) {
         choiceCallback(approve);
@@ -336,10 +359,11 @@ void nbgl_useCaseStaticReviewLight(const nbgl_contentTagValueList_t *tagValueLis
     }
 }
 
-void nbgl_useCaseAddressConfirmationExt(const char           *address __attribute__((unused)),
-                                        nbgl_choiceCallback_t callback,
+void nbgl_useCaseAddressConfirmationExt(const char                       *address,
+                                        nbgl_choiceCallback_t             callback,
                                         const nbgl_contentTagValueList_t *tagValueList)
 {
+    fuzz_secret_check_string("the address on screen", address);
     const bool approve = _nbgl_review(TYPE_OPERATION, tagValueList, false);
     if (callback) {
         callback(approve);

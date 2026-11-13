@@ -33,6 +33,7 @@ add_custom_target(generate_syscalls DEPENDS ${GEN_SYSCALLS_OUTPUT})
 set(LIB_MOCK_SOURCES
     ${BOLOS_SDK}/fuzzing/mock/cx/cx_bn_ec.c
     ${BOLOS_SDK}/fuzzing/mock/cx/cx_crypto.c
+    ${BOLOS_SDK}/fuzzing/mock/cx/cx_hash_klee.c
     ${BOLOS_SDK}/fuzzing/mock/nbgl/nbgl_runtime.c
     ${BOLOS_SDK}/fuzzing/mock/nbgl/nbgl_use_case.c
     ${BOLOS_SDK}/fuzzing/mock/os/os_exceptions.c
@@ -41,7 +42,9 @@ set(LIB_MOCK_SOURCES
     ${BOLOS_SDK}/fuzzing/mock/fuzz_runtime.c
     ${BOLOS_SDK}/fuzzing/mock/fuzz_env.c
     ${BOLOS_SDK}/fuzzing/mock/fuzz_oracle.c
-    # Only reached through -Wl,--wrap=mem_* (hostmem variant); inert otherwise.
+    ${BOLOS_SDK}/fuzzing/mock/fuzz_secret.c
+    # Only reached through -Wl,--wrap=mem_* (hostmem variant) or the symbolic
+    # build's IR rename; inert otherwise.
     ${BOLOS_SDK}/fuzzing/mock/alloc/host_mem_alloc.c
     ${BOLOS_SDK}/fuzzing/mock/pki/ledger_pki_policy.c
     ${BOLOS_SDK}/src/os.c
