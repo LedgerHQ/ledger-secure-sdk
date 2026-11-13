@@ -39,6 +39,10 @@ set(LIB_MOCK_SOURCES
     ${BOLOS_SDK}/fuzzing/mock/os/os_runtime.c
     ${BOLOS_SDK}/fuzzing/mock/fuzz_mutator.c
     ${BOLOS_SDK}/fuzzing/mock/fuzz_runtime.c
+    ${BOLOS_SDK}/fuzzing/mock/fuzz_env.c
+    ${BOLOS_SDK}/fuzzing/mock/fuzz_oracle.c
+    # Only reached through -Wl,--wrap=mem_* (hostmem variant); inert otherwise.
+    ${BOLOS_SDK}/fuzzing/mock/alloc/host_mem_alloc.c
     ${BOLOS_SDK}/fuzzing/mock/pki/ledger_pki_policy.c
     ${BOLOS_SDK}/src/os.c
     ${BOLOS_SDK}/src/ledger_assert.c
@@ -59,4 +63,6 @@ target_include_directories(
           "${BOLOS_SDK}/target/${TARGET}"
           # pki/ledger_pki_policy.c needs ledger_pki.h; lib_tlv comes with it.
           "${BOLOS_SDK}/lib_pki"
-          "${BOLOS_SDK}/lib_tlv")
+          "${BOLOS_SDK}/lib_tlv"
+          # alloc/host_mem_alloc.c implements mem_alloc.h.
+          "${BOLOS_SDK}/lib_alloc")

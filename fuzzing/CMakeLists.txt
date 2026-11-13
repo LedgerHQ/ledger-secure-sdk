@@ -182,7 +182,7 @@ endforeach()
 add_library(secure_sdk INTERFACE)
 target_compile_options(secure_sdk INTERFACE ${COMPILATION_FLAGS})
 # No --allow-multiple-definition here: every mock that must beat a real SDK
-# definition goes through -Wl,--wrap (see ledger_fuzz_harden_target), which is
+# definition goes through -Wl,--wrap (see ledger_harness_harden_fuzz_target), which is
 # order-independent. Absolution's own module still passes the flag, so duplicates
 # are not a hard error yet.
 target_link_options(secure_sdk INTERFACE ${LINK_FLAGS})

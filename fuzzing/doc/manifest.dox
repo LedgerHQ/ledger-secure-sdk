@@ -70,6 +70,60 @@ combined coverage report.
 @note `[targets.dictionary]` is TOML's syntax for a sub-table of the *last*
 `[[targets]]` entry. Keep it directly under the entry it belongs to.
 
+The form decides, not the number of entries: a manifest with `[[targets]]` is
+multi-target even when it lists a single fuzzer, and the campaign scripts then
+name the fuzzer on every manifest query (`fuzz_manifest.py --multi-target`).
+
+@section man_sequence Sequence-target manifest (the whole app)
+
+A manifest that describes the app's APDU commands turns its `[[targets]]` into
+**sequence targets**: the SDK harness (`fuzz_sequence.h`) runs one session of
+APDUs per input against the production dispatcher, and the app supplies only
+`app_handle()` and `fuzz_app_reset()` (see @ref har_sequence). The command
+table is generated from the manifest at build time. app-hyperliquid's
+`fuzzing/fuzz-manifest.toml` is a complete example:
+
+@verbatim
+harness_version = "1"
+
+[harness]
+cla = 0xE0
+
+[[commands]]
+name = "GET_ADDRESS"
+ins = 0x01
+p1 = [0x00]
+p2 = [0x00]
+
+[[commands]]
+name = "SET_ACTION"
+ins = 0x03
+p1 = [0x01, 0x00]        # the values the dispatcher accepts
+p2 = [0x00]
+max_len = 1024           # bodies over 255 bytes go out as several APDUs
+chunk = [0x01, 0x00]     # P1 of the first APDU, P1 of the following ones
+tlv = "action"           # grammar for the TLV mutator
+tlv_length_prefix = 2    # the body starts with a 2-byte big-endian length
+weight = 2               # twice as likely as a weight-1 command
+
+[tlv.action]
+tags = [[0x01, 1, 1], [0x02, 1, 1], [0xD0, 1, 1], [0xDA, 1, 8], [0xDB, 1, 255]]
+nested = [0xDB]          # TAG_ACTION's value is a TLV too
+
+[[targets]]
+fuzzer = "fuzz_app"
+must_reach = ["handler_set_action", "sign_action"]
+key_files = ["src/action.c"]
+
+[targets.seeds.custom]
+enabled = true
+script = "scripts/generate-seed-corpus.py"
+@endverbatim
+
+`[harness]`, `[env]`, `[oracle]`, `[tlv.*]` and `[[commands]]` are shared by every target of
+the manifest. A target that must keep its own entry point (a parser fuzzed on
+its own) sets `sequence = false`.
+
 @section man_fields Field reference
 
 @subsection man_target [target] / [sdk]
@@ -81,6 +135,53 @@ combined coverage report.
 
 In a multi-target manifest, `harness_version` lives in `[sdk]` (or at the top
 level) and each `[[targets]]` entry provides its own `fuzzer`.
+
+@subsection man_harness [harness], [env] and [oracle]
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `[harness].cla`        | `0xE0` | CLA of every command that does not set its own |
+| `[harness].header_len` | `0`    | App header bytes after the env, exposed as `fuzz_app_header` |
+| `[env].settings`       | `[]`   | Up to 16 names for the env settings bits, in bit order; they become `FUZZ_SETTING_<NAME>` for `fuzz_settings_apply()` |
+| `[oracle].status_matches_sw` | `false` | Opt-in oracle: an APDU that shows a "signed" status must answer 9000 (@ref mck_oracles) |
+
+The env bytes themselves (user rejects, crypto, signing or PKI failure) are the
+same for every app; see `fuzz_env.h` and @ref mck_env.
+
+@subsection man_commands [[commands]]
+
+One entry per APDU command the fuzzer may send. Entries are listed in order;
+their row index is the command selector byte of a step.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `name`    | required | C identifier; `FUZZ_CMD_<NAME>` is its first row in the generated table |
+| `ins`     | required | INS byte |
+| `cla`     | `[harness].cla` | CLA byte |
+| `p1`, `p2` | any byte | Values the dispatcher accepts; a step's P1/P2 byte indexes this list. Values outside it are still reachable through the raw lane |
+| `data`    | `true` | The command carries a body |
+| `max_len` | `255`  | Body bytes a step may carry (at most 65535; the step length field is 2 bytes above 255) |
+| `chunk`   | none   | `[first_p1, next_p1]`: a body over 255 bytes is split into 255-byte APDUs with these P1 values. Needs `max_len > 255`. A body of 255 bytes or less is sent once, with the step's P1 |
+| `tlv`     | none   | Name of a `[tlv.<name>]` grammar for the TLV mutator |
+| `tlv_length_prefix` | `0` | Big-endian length bytes (0 to 2) the body starts with, before the TLV |
+| `weight`  | `1`    | Table rows for the command; more rows, picked more often. All weights add up to at most 240 |
+
+@subsection man_tlv [tlv.<name>]
+
+`tags` lists the accepted `[tag, min_len, max_len]` of one TLV descriptor; the
+TLV mutator inserts, removes and resizes fields within them. Tags of `0x80` and
+above are written DER-style on the wire (`0x81 tag`), as `lib_tlv` reads them.
+All three numbers are bytes, so a value longer than 255 bytes cannot be
+described: cap the entry at 255, and let seeds carry the longer values.
+
+@subsection man_sequence_targets Sequence [[targets]] keys
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `sequence`    | `true` when the manifest has `[[commands]]` | Build the target on the SDK harness |
+| `must_reach`  | `[]` | Functions the seed corpus must reach; `selftest.py` fails the build's ctest otherwise |
+| `setup`       | `[]` | Hex APDUs sent before every input's steps (an app that needs a command to unlock the others) |
+| `tail_budget` | `1024 + header_len` | Harness input bytes the campaign offers after the prefix |
 
 @subsection man_coverage [coverage]
 
@@ -122,6 +223,43 @@ enabled = true
 script  = "scripts/generate-seeds-eth.py"
 @endverbatim
 
+For a sequence target, `ins` does not apply: the generic generator writes one
+seed per `[[commands]]` entry (an example body, an empty body), one session
+running every command and one raw-lane seed. Two more sources add whole
+sessions:
+
+- `inputs`: explicit sessions in the manifest. A step is
+  `{ cmd = "NAME", p1 = 0x01, body = "hex" }` or `{ raw = "hex APDU" }`; `body`
+  is the whole step body, so it includes the `tlv_length_prefix` bytes.
+  `env` takes the keyword arguments of `CommandTable.env()` below.
+
+  @verbatim
+[[targets.seeds.inputs]]
+name  = "sign_after_setup"
+env   = { ui_reject = false, settings = ["blind_signing"] }
+steps = [ { cmd = "SIGN", p1 = 0x00, body = "0102" }, { raw = "e0060000" } ]
+  @endverbatim
+
+- `custom`: the app's own script, run as `python3 <script> <output_dir>` with
+  `LEDGER_FUZZ_SCRIPTS` (the SDK scripts directory, to import from),
+  `LEDGER_FUZZ_MANIFEST` (this manifest) and `FUZZER` (the target) in its
+  environment. It writes one file per seed, each the Absolution prefix followed
+  by a harness input. `fuzz_seed_utils` provides the pieces:
+
+  | helper | returns |
+  | ------ | ------- |
+  | `load_command_table()` | a `CommandTable` for `LEDGER_FUZZ_MANIFEST` |
+  | `CommandTable.step(name, body, p1, p2)` | one structured step; raises `ValueError` when P1/P2 is outside the command's value set or the body exceeds `max_len` |
+  | `CommandTable.raw(apdu)` | one raw-lane step (at most 255 bytes) |
+  | `CommandTable.env(ui_reject, crypto_fail, pki_fail, settings, sign_fail)` | the env bytes |
+  | `CommandTable.input(steps, env, header)` | the harness input |
+  | `resolve_prefix_size(FUZZER)` / `resolve_seed_prefix(size, FUZZER)` | the prefix to put first |
+
+  app-hyperliquid's `scripts/generate-seed-corpus.py` replays the app's ragger
+  tests against a recording backend: every test becomes one session, chunked
+  commands are reassembled into one step each, and every signing test is also
+  written with `crypto_fail` and `sign_fail`.
+
 @subsection man_dictionary [dictionary]
 
 `tokens` become a LibFuzzer dictionary that biases mutation toward meaningful
@@ -142,7 +280,7 @@ tokens = [
 `harness_version` is one input to the corpus **compatibility key**:
 
 @verbatim
-sha256( prefix_size || sha256(fuzz_globals.zon) || fuzzer || harness_version )
+sha256( prefix_size || sha256(generated model .zon) || fuzzer || harness_version )
 @endverbatim
 
 A promoted @ref fuzzing_corpus "base corpus" is only reused when its key

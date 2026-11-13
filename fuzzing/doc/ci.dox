@@ -65,13 +65,11 @@ exec "${BOLOS_SDK}/fuzzing/scripts/cfl-build.sh"
 Add `export APP_FUZZ_SUBDIR=tests/fuzzing` before the `exec` line for apps that
 keep their fuzzing tree outside the default `fuzzing/` folder.
 
-`cfl-build.sh` builds each target, rediscovers the invariant for the CI
-sanitizer, ships the binary, and packs its seed corpus — merging the promoted
-@ref fuzzing_corpus "base corpus" only when its key matches, which is rarely the
-case in CI (@ref cor_ci). Because each sanitizer
-in the matrix shifts the global layout, CI builds always bootstrap the invariant
-from scratch (`BOOTSTRAP_INVARIANT=1`); the committed `.zon` models are never
-reused across CI entries.
+`cfl-build.sh` builds each target, ships the binary, and packs its seed corpus,
+merging the promoted @ref fuzzing_corpus "base corpus" only when its key matches,
+which is rarely the case in CI (@ref cor_ci). Absolution re-tunes the model
+during each build, so every CI sanitizer gets a model matching its own global
+layout with no committed `.zon` to reset or reuse.
 
 @section ci_sanitizers Sanitizers
 

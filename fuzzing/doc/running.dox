@@ -52,8 +52,11 @@ export BOLOS_SDK=/path/to/ledger-secure-sdk
   --app-dir /path/to/app my-campaign
 @endverbatim
 
-Prefer an absolute `--app-dir` (or `export APP_DIR=...`) so the run does not
-depend on the current directory.
+Prefer an absolute `--app-dir` so the run does not depend on the current
+directory. The campaign scripts take the app only from `--app-dir` and
+`--fuzz-subdir`: an exported `APP_DIR` or `APP_FUZZ_SUBDIR` is ignored (with a
+note), so values left in the shell by another app cannot redirect a run. Only
+the CI build script reads them from the environment (@ref ci_build).
 
 The SDK's own targets are fuzzed the same way, by pointing at the SDK and its
 self-fuzz subtree:
@@ -134,8 +137,6 @@ two runs cannot silently differ.
 | `OVERWRITE`         | unset           | Set to `1` to overwrite an existing run directory |
 | `APP_TARGET`        | `flex`          | Device target passed to CMake (`flex`, `stax`, …) |
 | `BUILD_JOBS`        | from CPU count  | Parallel `cmake --build` jobs |
-| `SKIP_INVARIANT_SYNC` | unset         | Keep the current `.zon` instead of re-syncing it |
-| `BOOTSTRAP_INVARIANT` | `auto`        | Reset each `invariants/<target>.zon` to `.{}` before configure. `1` always, `0` never, `auto` only with `--clean`. CI should set `1` |
 | `ARTIFACTS_ROOT`    | `<app>/.fuzz-artifacts` | Root directory for run output |
 | `BUILD_DIR_FAST` / `BUILD_DIR_COV` | `<app>/build/fast` and `.../cov` | Sanitizer binary vs coverage-replay binary |
 | `LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR` | unset | Local Absolution install; skips the download |
@@ -168,10 +169,15 @@ The campaign counts them separately; only the `crash-` count is reported as cras
 
 @section fuzzing_run_tuning Tunables
 
-`TIMEOUT_SEC` (default 2) bounds a single input. libFuzzer treats a timeout as an
+`TIMEOUT_SEC` (default 25) bounds a single input. libFuzzer treats a timeout as an
 error: it writes an artifact and the worker exits, so a slow-but-valid input costs the
 rest of that worker's campaign. Raise it for long unattended runs; measured mean input
 cost on app-bitcoin-new is about 1 ms.
+
+The coverage replay (both campaigns, and `replay-coverage.sh` standalone) bounds each
+input by `REPLAY_TIMEOUT_SEC`, which defaults to `TIMEOUT_SEC`. An input that hits it
+is counted as a hang, not a failure, and its stack and a `REPLAY HANG:` line go to the
+target's `replay.log`.
 
 `WORKERS` and `FUZZ_TIME` are the other two knobs. Each worker keeps a private corpus
 and they are merged at the end, so workers do not share finds during a run.

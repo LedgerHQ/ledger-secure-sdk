@@ -13,12 +13,19 @@ absent. One entry point makes the pipeline visible and removes a file.
 
   invariant.py <generated.zon> <output.zon> [--framework-zeros F] [--app-zeros F]
                [--domain-overrides F]
+
+Deprecated: only the LedgerAppFuzz.cmake flow uses it. LedgerHarness.cmake has
+Absolution apply the zero lists and overrides during the build.
 """
 
 import argparse
 import re
 import sys
 from math import prod
+
+# SDK mock knobs that fuzz_env_t replaced. Unmigrated apps still override them, and
+# the globals no longer exist, so those overrides cannot match.
+RETIRED_SDK_GLOBALS = {"fuzz_mock_nbgl_reject", "fuzz_mock_crypto_fail", "fuzz_mock_pki_fail"}
 
 # ── step 1: sync from discovery ──
 def load_zero_symbols(path):
@@ -301,6 +308,13 @@ def main():
         if overrides:
             zon_text, changes, applied = apply_overrides(zon_text, overrides)
             unmatched = [k for k in overrides if k not in applied]
+            retired = [k for k in unmatched if k[0] in RETIRED_SDK_GLOBALS]
+            if retired:
+                print(f"warning: {len(retired)} domain override(s) name SDK mock globals "
+                      "that fuzz_env replaced; they are ignored:", file=sys.stderr)
+                for g, f_name in retired:
+                    print(f"  {g}.{f_name}" if f_name else f"  {g}.", file=sys.stderr)
+                unmatched = [k for k in unmatched if k not in retired]
             if unmatched:
                 # An override that matches nothing is a typo or a symbol that
                 # moved. Reporting it as applied is how nested-field selectors
