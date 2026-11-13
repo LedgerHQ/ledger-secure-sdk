@@ -4,7 +4,7 @@
 # SCRIPT_DIR: it is used in eight places here, including at source time now that
 # the manifest configuration lives at the bottom, and a caller that forgot it got
 # "python3: can't open file '/fuzz_manifest.py'" instead of a named cause.
-SCRIPT_DIR="${SCRIPT_DIR:-$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}"
+SCRIPT_DIR="${SCRIPT_DIR:-$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}"
 
 pick_cmd() {
   local env_name="$1"
@@ -92,15 +92,62 @@ pick_default_workers() {
   fi
 }
 
+# The model Absolution tuned during the build (zeros + overrides + enum domains
+# all applied), written beside the generated fuzzer. It is the single source of
+# truth for what the harness samples, so it is also what the corpus compat key
+# fingerprints -- a committed .zon snapshot would drift from it silently.
+generated_model_path() {
+  local build_dir="${1:?missing build dir}"
+  local fuzzer_name="${2:?missing fuzzer name}"
+  echo "${build_dir}/_absolution/${fuzzer_name}/fuzzer.c.zon"
+}
+
+# Deprecated LedgerAppFuzz.cmake flow, kept for one SDK release: those apps commit
+# invariants/<target>.zon and sync it after each build (cfl-build.sh only).
+uses_legacy_fuzz_module() {
+  grep -q 'LedgerAppFuzz\.cmake' "${APP_FUZZ_DIR}/CMakeLists.txt" 2>/dev/null
+}
+
 resolve_invariant_path() {
   local target_name="${1:?missing target name}"
-  local app_dir="${APP_DIR:?APP_DIR must be set}"
-  local fuzz_subdir="${APP_FUZZ_SUBDIR:-fuzzing}"
-  local path="${app_dir}/${fuzz_subdir}/invariants/${target_name}.zon"
+  local path="${APP_FUZZ_DIR}/invariants/${target_name}.zon"
   if [[ ! -f "${path}" ]]; then
-    path="${app_dir}/${fuzz_subdir}/invariants/fuzz_globals.zon"
+    path="${APP_FUZZ_DIR}/invariants/fuzz_globals.zon"
   fi
   echo "${path}"
+}
+
+sync_invariant() {
+  local build_dir="${1:?missing build dir}"
+  local fuzzer_name="${2:?missing fuzzer name}"
+  local app_invariant="${3:?missing app invariant path}"
+  local generated_zon
+  generated_zon="$(generated_model_path "${build_dir}" "${fuzzer_name}")"
+
+  if [[ ! -f "${generated_zon}" ]]; then
+    echo "warning: generated .zon not found at ${generated_zon}, skipping invariant sync" >&2
+    return 0
+  fi
+
+  local -a extra_args=()
+  local fw_zeros="${BOLOS_SDK:?BOLOS_SDK must be set}/fuzzing/invariants/sdk-zero-symbols.txt"
+  [[ -f "${fw_zeros}" ]] && extra_args+=(--framework-zeros "${fw_zeros}")
+  local inv_dir
+  inv_dir="$(dirname "${app_invariant}")"
+  [[ -f "${inv_dir}/zero-symbols.txt" ]] && extra_args+=(--app-zeros "${inv_dir}/zero-symbols.txt")
+  [[ -f "${inv_dir}/domain-overrides.txt" ]] && extra_args+=(--domain-overrides "${inv_dir}/domain-overrides.txt")
+
+  local _previous
+  _previous="$(cat "${app_invariant}" 2>/dev/null || true)"
+  python3 "${SCRIPT_DIR}/invariant.py" "${generated_zon}" "${app_invariant}" "${extra_args[@]}"
+
+  # INVARIANT_CHANGED is read by cfl-build.sh.
+  # shellcheck disable=SC2034
+  if [[ "$(cat "${app_invariant}")" == "${_previous}" ]]; then
+    INVARIANT_CHANGED=0
+  else
+    INVARIANT_CHANGED=1
+  fi
 }
 
 configure_fuzz_build() {
@@ -146,7 +193,7 @@ configure_fuzz_build() {
   fi
 
   (
-    cd "${app_dir}"
+    cd "${app_dir}" || exit
     CC="${clang}" cmake \
       -S "${fuzz_subdir}" \
       -B "${build_dir}" \
@@ -192,55 +239,6 @@ prefix_size_from_generated_fuzzer() {
 default_max_len_for_prefix() {
   local prefix_size="${1:?missing prefix size}"
   echo "$(( prefix_size + ${TAIL_BUDGET:-288} ))"
-}
-
-sync_invariant() {
-  local build_dir="${1:?missing build dir}"
-  local fuzzer_name="${2:?missing fuzzer name}"
-  local app_invariant="${3:?missing app invariant path}"
-  local generated_zon="${build_dir}/_absolution/${fuzzer_name}/fuzzer.c.zon"
-
-  if [[ ! -f "${generated_zon}" ]]; then
-    echo "warning: generated .zon not found at ${generated_zon}, skipping invariant sync" >&2
-    return 0
-  fi
-
-  local sdk_dir="${BOLOS_SDK:?BOLOS_SDK must be set}"
-
-  local -a extra_args=()
-  local fw_zeros="${sdk_dir}/fuzzing/invariants/sdk-zero-symbols.txt"
-  if [[ -f "${fw_zeros}" ]]; then
-    extra_args+=(--framework-zeros "${fw_zeros}")
-  fi
-
-  local app_zeros
-  app_zeros="$(dirname "${app_invariant}")/zero-symbols.txt"
-  if [[ -f "${app_zeros}" ]]; then
-    extra_args+=(--app-zeros "${app_zeros}")
-  fi
-
-  local domain_overrides
-  domain_overrides="$(dirname "${app_invariant}")/domain-overrides.txt"
-  if [[ -f "${domain_overrides}" ]]; then
-    extra_args+=(--domain-overrides "${domain_overrides}")
-  fi
-
-  # invariant.py is idempotent and cheap, so it always runs; only a model that
-  # actually changed asks the caller to rebuild.
-  local _previous
-  _previous="$(cat "${app_invariant}" 2>/dev/null || true)"
-
-  python3 "${SCRIPT_DIR}/invariant.py" \
-    "${generated_zon}" "${app_invariant}" "${extra_args[@]}"
-
-  # INVARIANT_CHANGED is read by the scripts that source this file.
-  # shellcheck disable=SC2034
-  if [[ "$(cat "${app_invariant}")" == "${_previous}" ]]; then
-    echo "  (invariant unchanged for ${fuzzer_name})"
-    INVARIANT_CHANGED=0
-  else
-    INVARIANT_CHANGED=1
-  fi
 }
 
 check_build_dir_app_match() {
@@ -324,6 +322,11 @@ export APP_FUZZ_SUBDIR
 APP_FUZZ_DIR="${APP_DIR}/${APP_FUZZ_SUBDIR}"
 if [[ ! -d "${APP_FUZZ_DIR}" ]]; then
   echo "error: app fuzzing directory not found at ${APP_FUZZ_DIR}" >&2
+  for _subdir in fuzzing tests/fuzzing; do
+    if [[ "${_subdir}" != "${APP_FUZZ_SUBDIR}" && -f "${APP_DIR}/${_subdir}/fuzz-manifest.toml" ]]; then
+      echo "hint: this app keeps its manifest in ${_subdir}/; pass --fuzz-subdir ${_subdir}." >&2
+    fi
+  done
   echo "hint: set APP_DIR to the app root directory (e.g. /path/to/app-boilerplate)." >&2
   echo "      see the Fuzzing Framework page in the SDK documentation." >&2
   exit 1
@@ -345,10 +348,12 @@ _target_list=$(python3 "${SCRIPT_DIR}/fuzz_manifest.py" --list-targets "${_APP_M
 mapfile -t ALL_TARGETS <<< "${_target_list}"
 export ALL_TARGETS
 
-IS_MULTI_TARGET=0
-if (( ${#ALL_TARGETS[@]} > 1 )); then
-  IS_MULTI_TARGET=1
-fi
+# The manifest's form decides, not the target count: a [[targets]] manifest with a
+# single entry still needs --fuzzer on every query.
+IS_MULTI_TARGET=$(python3 "${SCRIPT_DIR}/fuzz_manifest.py" --multi-target "${_APP_MANIFEST}" 2>&1) || {
+  echo "error: failed to read manifest: ${IS_MULTI_TARGET}" >&2
+  exit 1
+}
 export IS_MULTI_TARGET
 
 FUZZER="${FUZZER:-fuzz_globals}"

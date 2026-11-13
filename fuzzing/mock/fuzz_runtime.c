@@ -10,10 +10,14 @@
 #include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 #include "exceptions.h"
+#include "os_io.h"  // os_io_tx_cmd
 #include "os_task.h"
 #include "main_std_app.h"  // NORETURN app_exit()
+#include "mem_alloc.h"     // mem_init/mem_alloc, wrapped to host malloc in _hostmem
+#include "status_words.h"  // SWO_NO_RESPONSE
 
 /* Not taken from fuzz_defs.h: that header is also compiled into Absolution's
  * object library, where the include path for exceptions.h is not guaranteed. */
@@ -30,6 +34,40 @@ size_t         fuzz_tail_len = 0;
  * out of the fuzzable prefix via invariants/sdk-zero-symbols.txt.
  */
 uint32_t app_stack_canary;
+
+/** Status word of the last response sent; see fuzz_io_last_sw(). */
+static uint16_t fuzz_io_sw = SWO_NO_RESPONSE;
+
+/**
+ * @brief The APDU transmit syscall, recording the response's status word.
+ *
+ * Every response leaves through here (io_send_response_buffers() ->
+ * io_legacy_apdu_tx() -> os_io_tx_cmd()), so the SW is known even when the
+ * app's dispatcher returns a byte length, or nothing because a review callback
+ * replied. Replaces the generated weak stub, which also returned 0.
+ */
+int os_io_tx_cmd(uint8_t        type,
+                 const uint8_t *buffer,
+                 unsigned short length,
+                 unsigned int  *timeout_ms)
+{
+    (void) type;
+    (void) timeout_ms;
+    if (buffer != NULL && length >= 2) {
+        fuzz_io_sw = (uint16_t) ((buffer[length - 2] << 8) | buffer[length - 1]);
+    }
+    return 0;
+}
+
+uint16_t fuzz_io_last_sw(void)
+{
+    return fuzz_io_sw;
+}
+
+void fuzz_io_reset_sw(void)
+{
+    fuzz_io_sw = SWO_NO_RESPONSE;
+}
 
 /**
  * @brief BSS zeroing, neutralised: it would erase the state Absolution just
@@ -91,3 +129,26 @@ __attribute__((weak)) void fuzz_app_cleanup(void) {}
 
 /** @brief Nothing to re-establish per iteration; most stateless targets want this. */
 __attribute__((weak)) void fuzz_app_reset(void) {}
+
+/**
+ * @brief Framework self-test: a deliberate one-byte APP_MEM overflow.
+ *
+ * ledger_harness_entry() calls this once when FUZZ_SELFTEST_CANARY is set.
+ * In the <target>_hostmem build mem_alloc() is -Wl,--wrap'd to one host malloc()
+ * per chunk, so the write one byte past the block hits an ASan redzone and the
+ * process aborts; scripts/selftest.py asserts that abort. In the arena build
+ * mem_alloc() carves from one static pool and the write is silently in-bounds,
+ * so selftest only runs this against _hostmem. A no-crash there means the host
+ * allocator wrapping regressed and APP_MEM bugs would go unseen (V-689).
+ */
+void fuzz_selftest_canary(void)
+{
+    if (getenv("FUZZ_SELFTEST_CANARY") == NULL) {
+        return;
+    }
+    mem_ctx_t      ctx = mem_init(NULL, 64);
+    volatile char *p   = mem_alloc(ctx, 8);
+    if (p != NULL) {
+        p[8] = 0x41; /* one past the 8-byte chunk */
+    }
+}

@@ -4,6 +4,11 @@ The `mock/` folder holds the small, app-owned host-side glue. Everything
 generic — crypto, NBGL, OS, syscalls, SDK libraries — is provided by the
 framework and linked through `secure_sdk`; do **not** reimplement it here.
 
+A sequence target usually needs only one file here: the globals the app's
+`main.c` defined, since that file is replaced by the fuzz entry point
+(app-hyperliquid's `mock/app_globals.c` defines `N_storage_real`). The symbols
+below are for library targets; the framework defines them for sequence targets.
+
 @section mck_required Required symbols
 
 `mock/mocks.h` declares the symbols the harness and framework read:
@@ -53,6 +58,35 @@ Add any other app-specific stub the fuzz build needs the same way (a hardware
 peripheral the host cannot provide, for instance). Keep them minimal and
 side-effect free.
 
+@section mck_io The response path
+
+Every APDU response leaves through `io_send_response_buffers()`,
+`io_legacy_apdu_tx()` and the transmit syscall `os_io_tx_cmd()`. The framework
+defines that syscall (`mock/fuzz_runtime.c`, replacing the generated stub) to
+record the status word of each response, so `fuzz_io_last_sw()` knows it
+whatever the app's dispatcher returns (see @ref har_sequence). The recorded
+value, `fuzz_io_sw`, is held at zero in the prefix by `sdk-zero-symbols.txt`.
+
+@section mck_env The environment
+
+The first four bytes of a sequence input are the environment (`fuzz_env.h`),
+which the mocks answer from:
+
+| bit | mock behaviour |
+| --- | -------------- |
+| byte 0 bit 0 `ui_reject`   | NBGL review and choice callbacks get `false` |
+| byte 1 bit 0 `crypto_fail` | wrapped key derivation and signing fail |
+| byte 1 bit 1 `pki_fail`    | `check_signature_with_pki()` fails |
+| byte 1 bit 2 `sign_fail`   | only signing fails; derivation succeeds |
+| bytes 2-3                  | app settings bits, for `fuzz_settings_apply()` |
+
+`sign_fail` exists for the paths after an approved review. An app that derives
+a key before its review (to show an address) and signs after it never opens the
+review under `crypto_fail`, since the derivation fails first. In memory both
+failures share `fuzz_env.crypto_fail`, as `FUZZ_CRYPTO_FAIL_ALL` and
+`FUZZ_CRYPTO_FAIL_SIGN`; derivation mocks ask `fuzz_env_crypto_fails()`,
+signing mocks `fuzz_env_sign_fails()`.
+
 @section mck_noffsets No prefix offsets here
 
 Mocks describe app state; they never describe where that state lands inside
@@ -60,6 +94,12 @@ Absolution's prefix. The harness takes its lane/command bytes from the head of
 its own input (see @ref fuzzing_harness), and the mutator needs only the prefix
 *size*, which the campaign supplies. If you find yourself wanting a byte offset
 in a mock, the input is the place to read it from instead.
+
+The size does depend on the mocks, though: Absolution samples every global it
+finds, the mocks' own included. A new piece of mock bookkeeping that the
+harness resets anyway belongs in `invariants/sdk-zero-symbols.txt`; otherwise
+it takes prefix bytes, the prefix grows, and every existing corpus and
+reproducer is read shifted by that much.
 
 @section mck_overrides Overriding a shared mock
 
@@ -97,5 +137,70 @@ discarded it.
 @note `os_sched_exit(0)` still unwinds. `lib_standard_app/swap_error_code_helpers.c`
 uses it on ordinary paths.
 
+@note Code 255 also unwinds once the input's environment injected a crypto failure
+(`fuzz_env_crypto_fails()` or `fuzz_env_sign_fails()` returned true). Apps wrap derivation and signing in
+`CX_ASSERT`, so stopping there is the app failing closed on a secure-element error,
+not a bug. A PKI rejection (`pki_fail`) gets no such pass: it models
+attacker-supplied data, and an app that asserts on it can be stopped from the host.
+
+@section mck_oracles Signing oracles
+
+Sanitizers only see memory errors and undefined behaviour. An app that signs
+what the user rejected, or shows one amount and signs another, runs to the end
+without a crash. The SDK mocks therefore report the two events those properties
+depend on to `mock/fuzz_oracle.c` (see `include/fuzz_oracle.h`):
+
+- every NBGL review use case calls `fuzz_oracle_review()` before it answers;
+- every wrapped signing primitive (`cx_ecdsa_sign_no_throw`,
+  `cx_ecschnorr_sign_no_throw`) calls `fuzz_oracle_signature()` before it signs.
+
+The built-in rule: **a signature needs an approved review earlier in the same
+APDU**, and one approval allows one signature. Address verification
+(`nbgl_useCaseAddressReview`), warning choices and the start of a streaming
+review are not approvals; `nbgl_useCaseReviewStreamingFinish` is. A rejected
+review withdraws any earlier approval of the APDU. A violation prints
+`==fuzz== ORACLE: ...` and aborts, so libFuzzer writes a crash artifact.
+
+The sequence harness arms the oracles for every input. Library targets with
+their own entry leave them off unless they call `fuzz_oracle_begin_input()`.
+
+One more rule is opt-in, through the manifest's `[oracle].status_matches_sw`:
+**an APDU that shows a "signed" status answers 9000**. The NBGL mock reports
+`nbgl_useCaseReviewStatus(STATUS_TYPE_*_SIGNED)` to the oracle, and after each
+APDU the sequence harness compares it with the status word that was actually
+sent (`fuzz_io_last_sw()`). An APDU that sent no response is not judged. A
+violation means the user was told "signed" while the host received an error,
+so the two disagree about what happened. It is off by default because a campaign stops
+on its first crash: an app with one such bug, reachable from many inputs,
+would end every libFuzzer worker within seconds. Turn it on to look for this
+class of bug, or once the known one is fixed.
+
+An app refines the rule by defining any of these weak hooks, typically in its
+harness:
+
+| hook | default | use |
+| ---- | ------- | --- |
+| `fuzz_oracle_unattended_signature()` | `false` | true while the app may sign without a review (swap) |
+| `fuzz_oracle_signatures_per_review()` | 1 | apps that sign several items per approval |
+| `fuzz_oracle_check_review(review)` | no check | compare what a review displays with the data it is about |
+| `fuzz_oracle_check_signature(hash, len)` | no check | compare what gets signed with the same data |
+
+`fuzz_review_find()` and `fuzz_review_full_value()` read the tag/value pairs of
+a review (an alias resolves to the value it stands for). Check a review from
+`fuzz_oracle_check_review()`, not from the signature hook: apps usually free
+their review pairs in the choice callback, before they sign. Decode the data
+the host sent independently of the app's parser, otherwise a parser that
+misreads it agrees with itself; app-ethereum's `harness/fuzz_app.c` does this
+for transactions without calldata.
+
+An app that signs a batch after one review, one signature per APDU, needs
+`fuzz_oracle_unattended_signature()` for the later signatures, and should allow
+them only for what was reviewed. app-hyperliquid's harness snapshots the
+metadata and action list (through the app's context API) when a review is
+approved in `fuzz_oracle_check_review()`, counts signatures in
+`fuzz_oracle_check_signature()`, and allows a silent signature only while the
+list still equals the snapshot and fewer signatures than actions were made. A
+change after the review, or one signature too many, then fails as a signature
+without an approved review.
 
 */

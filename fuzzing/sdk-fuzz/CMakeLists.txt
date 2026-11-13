@@ -15,11 +15,17 @@ if(NOT DEFINED BOLOS_SDK)
   return()
 endif()
 
-include(${BOLOS_SDK}/fuzzing/cmake/LedgerAppFuzz.cmake)
-ledger_fuzz_setup()
+include(${BOLOS_SDK}/cmake/LedgerHarness.cmake)
+ledger_harness_init()
 
 # Mirror the surrounding build's sanitizer; otherwise Absolution defaults to fuzzer,address and clang rejects it against CFL's -fsanitize=memory matrix.
 set(_SDK_FUZZ_SAN "${LEDGER_FUZZ_DEFAULT_SANITIZERS}")
+
+# Every target gets what ledger_harness_add_fuzz_target() gives app targets:
+# NO_POST_CHECK, since the harnesses drive library and mock state forward
+# (g_ab_payload, G_io_tx_buffer, the NBGL mock object pool) out of the domain
+# Absolution sampled, and the SDK zero list, which pins state such as the NBGL
+# layout pointers (topLayout) that a sampled value would turn into a wild pointer.
 
 set(SDK_FUZZ_TARGETS
     fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_base64 fuzz_bech32 fuzz_bip32 fuzz_bip32_path fuzz_bip44
@@ -29,7 +35,7 @@ set(SDK_FUZZ_TARGETS
 
 # Per-target invariants are .gitignored and regenerated each build; bootstrap missing ones to `.{}` so Absolution can refine them on first configure.
 foreach(_fuzzer ${SDK_FUZZ_TARGETS})
-  ledger_fuzz_bootstrap_file(
+  ledger_harness_bootstrap_file(
     "${CMAKE_SOURCE_DIR}/invariants/${_fuzzer}.zon"
     ".{}\n")
 endforeach()
@@ -58,6 +64,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_alloc.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -71,6 +79,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_alloc_utils.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -84,6 +94,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_lists.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -97,6 +109,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_apdu_parser.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -110,6 +124,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_base58.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -151,6 +167,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bip32.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -225,6 +243,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_qrcodegen.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -239,6 +259,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_tlv_dynamic_descriptor.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${CMAKE_SOURCE_DIR}/harness/
@@ -256,6 +278,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_tlv_trusted_name.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${CMAKE_SOURCE_DIR}/harness/
@@ -272,6 +296,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_nfc_ndef.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
     LINK_LIBRARIES secure_sdk
 )
@@ -287,6 +313,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_nbgl_page.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${BOLOS_SDK}/lib_nbgl/include/
@@ -321,6 +349,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_address_book.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${CMAKE_SOURCE_DIR}/harness/
@@ -347,6 +377,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_address_book_crypto.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${CMAKE_SOURCE_DIR}/harness/
@@ -388,7 +420,7 @@ absolution_add_fuzzer(
 )
 
 # These targets call absolution_add_fuzzer() directly, so apply the same
-# generated-TU mitigations ledger_fuzz_add_app_target() gives app targets.
+# generated-TU mitigations ledger_harness_add_fuzz_target() gives app targets.
 foreach(_fuzzer ${SDK_FUZZ_TARGETS})
-  ledger_fuzz_harden_target(${_fuzzer})
+  ledger_harness_harden_fuzz_target(${_fuzzer})
 endforeach()

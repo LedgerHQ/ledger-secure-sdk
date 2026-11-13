@@ -3,6 +3,8 @@
 import os
 import re
 
+from fuzz_manifest import FUZZ_ENV_LEN, RAW_LANE_SEL, command_row, read_manifest
+
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 FUZZ_DIR = os.path.realpath(os.path.join(SCRIPT_DIR, ".."))
 
@@ -27,15 +29,12 @@ def get_fuzzer_name():
 
 def candidate_build_dirs():
     """Return ordered list of candidate build directories for prefix resolution."""
-    app_dir = get_app_dir()
+    candidates = [os.environ.get(v) for v in ("BUILD_DIR_FAST", "BUILD_DIR", "BUILD_DIR_COV")]
+    if not any(candidates) or os.environ.get("APP_DIR"):
+        app_dir = get_app_dir()
+        candidates += [os.path.join(app_dir, "build", "fast"), os.path.join(app_dir, "build", "cov")]
     dirs = []
-    for build_dir in (
-        os.environ.get("BUILD_DIR_FAST"),
-        os.environ.get("BUILD_DIR"),
-        os.environ.get("BUILD_DIR_COV"),
-        os.path.join(app_dir, "build", "fast"),
-        os.path.join(app_dir, "build", "cov"),
-    ):
+    for build_dir in candidates:
         if build_dir and build_dir not in dirs:
             dirs.append(build_dir)
     return dirs
@@ -102,3 +101,80 @@ def ctrl_bytes(structured, cmd_idx=0, p1=0, p2=0):
     """Build the framework control header for a seed input."""
     lane = STRUCTURED_LANE_THRESHOLD + 1 if structured else 0
     return bytes([lane & 0xFF, cmd_idx & 0xFF, p1 & 0xFF, p2 & 0xFF])
+
+
+class CommandTable:
+    """Encoder for sequence-target inputs (fuzz_sequence.h):
+
+        [ env ][ app header ][ step ][ step ] ...
+
+    Every step is checked against the manifest, so a seed can never be
+    silently truncated (body over max_len) or remapped (P1/P2 outside the
+    command's value set).
+    """
+
+    def __init__(self, manifest):
+        self.manifest = manifest
+        self.header_len = manifest["harness"]["header_len"]
+        self.settings = manifest["env"]["settings"]
+        self._row = command_row
+        self.env_len = FUZZ_ENV_LEN
+        self.raw_sel = RAW_LANE_SEL
+        self._cmds = {c["name"]: c for c in manifest["commands"]}
+
+    def env(self, ui_reject=False, crypto_fail=False, pki_fail=False, settings=(), sign_fail=False):
+        """Env bytes (fuzz_env.h); `settings` are names from the manifest's
+        [env].settings. `sign_fail` fails signing only, key derivation still
+        succeeds."""
+        bits = 0
+        for s in settings:
+            if s not in self.settings:
+                raise ValueError(f"unknown setting '{s}'; [env].settings = {self.settings}")
+            bits |= 1 << self.settings.index(s)
+        return bytes([int(bool(ui_reject)),
+                      int(bool(crypto_fail)) | int(bool(pki_fail)) << 1 | int(bool(sign_fail)) << 2,
+                      bits & 0xFF, bits >> 8])
+
+    def header(self, data=b""):
+        if len(data) > self.header_len:
+            raise ValueError(f"app header of {len(data)} bytes exceeds header_len {self.header_len}")
+        return bytes(data) + bytes(self.header_len - len(data))
+
+    def step(self, name, body=b"", p1=None, p2=None):
+        """One structured step running command `name`."""
+        if name not in self._cmds:
+            raise ValueError(f"unknown command '{name}'")
+        c = self._cmds[name]
+        raw_p = []
+        for key, val in (("p1", p1), ("p2", p2)):
+            values = c.get(key)
+            if val is None:
+                raw_p.append(0)
+            elif values is None:
+                raw_p.append(val & 0xFF)
+            elif val in values:
+                raw_p.append(values.index(val))
+            else:
+                raise ValueError(f"{name}: {key}=0x{val:02X} is not in its value set {values}")
+        if len(body) > c["max_len"]:
+            raise ValueError(f"{name}: body of {len(body)} bytes exceeds max_len {c['max_len']}")
+        width = 2 if c["max_len"] > 255 else 1
+        return bytes([self._row(self.manifest, name), *raw_p]) + len(body).to_bytes(width, "little") + bytes(body)
+
+    def raw(self, apdu):
+        """One raw-lane step: the APDU bytes go to apdu_parser() unchanged."""
+        if len(apdu) > 255:
+            raise ValueError(f"raw step of {len(apdu)} bytes exceeds 255")
+        return bytes([self.raw_sel, len(apdu)]) + bytes(apdu)
+
+    def input(self, steps, env=None, header=b""):
+        """A whole harness input (no Absolution prefix)."""
+        return (env if env is not None else self.env()) + self.header(header) + b"".join(steps)
+
+
+def load_command_table(manifest_path=None):
+    """CommandTable for the manifest seeds.py runs on (LEDGER_FUZZ_MANIFEST)."""
+    path = manifest_path or os.environ.get("LEDGER_FUZZ_MANIFEST")
+    if not path:
+        raise SystemExit("error: LEDGER_FUZZ_MANIFEST is not set")
+    return CommandTable(read_manifest(path))
