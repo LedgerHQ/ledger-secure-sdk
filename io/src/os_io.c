@@ -265,13 +265,11 @@ int os_io_rx_evt(unsigned char *buffer,
                                         check_se_event,
                                         0);
     }
-    if (status < 0) {
+    if (status <= 0) {
         goto error;
     }
-    if (status > 0) {
-        length = (uint16_t) status;
-    }
 
+    length = (uint16_t) status;
     if (length > buffer_max_length) {
         status = -22;  // EINVAL
         goto error;
