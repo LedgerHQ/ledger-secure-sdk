@@ -170,11 +170,12 @@ endfunction()
 
 # <target>_hostmem: the same objects as <target> (its sources include the
 # copies Absolution's redef step renames), relinked with lib_alloc routed to
-# host malloc. Only the harness-side files recompile.
+# host malloc, plus the allocator's block table (fuzz_host_mem.h). Only the
+# harness-side files recompile.
 function(_ledger_harness_add_hostmem_variant target)
   set(_variant "${target}_hostmem")
   get_target_property(_srcs ${target} SOURCES)
-  add_executable(${_variant} ${_srcs})
+  add_executable(${_variant} ${_srcs} "${LEDGER_FUZZ_DIR}/src/fuzz_host_mem.c")
   foreach(_p INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_OPTIONS LINK_LIBRARIES)
     get_target_property(_v ${target} ${_p})
     if(_v)
@@ -395,7 +396,8 @@ function(ledger_harness_add_app)
     endforeach()
     if(${_p}SEQUENCE OR ${_p}MUST_REACH)
       set(_canary "")
-      if(TARGET ${_t}_hostmem)
+      # Only ASan reports the canary's one-byte heap overflow.
+      if(TARGET ${_t}_hostmem AND LEDGER_FUZZ_DEFAULT_SANITIZERS MATCHES "address")
         set(_canary --canary $<TARGET_FILE:${_t}_hostmem>)
       endif()
       # `= enum <T>` overrides are checked against the model Absolution generated

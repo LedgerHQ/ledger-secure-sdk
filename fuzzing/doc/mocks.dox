@@ -138,7 +138,7 @@ discarded it.
 uses it on ordinary paths.
 
 @note Code 255 also unwinds once the input's environment injected a crypto failure
-(`fuzz_env_crypto_fails()` or `fuzz_env_sign_fails()` returned true). Apps wrap derivation and signing in
+in the same APDU (`fuzz_env_crypto_fails()` or `fuzz_env_sign_fails()` returned true). Apps wrap derivation and signing in
 `CX_ASSERT`, so stopping there is the app failing closed on a secure-element error,
 not a bug. A PKI rejection (`pki_fail`) gets no such pass: it models
 attacker-supplied data, and an app that asserts on it can be stopped from the host.

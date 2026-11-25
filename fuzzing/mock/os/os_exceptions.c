@@ -39,8 +39,8 @@ try_context_t *try_context_set(try_context_t *context)
 /* 255 is ledger_assert.c's os_sched_exit(-1); 37 is the stack canary. Both mean a
  * broken app invariant, so abort rather than unwind. See mocks.dox.
  *
- * Exception: an assert after an injected secure-element failure (CX_ASSERT on a
- * failed derivation) is the app failing closed. A PKI rejection gets no such
+ * Exception: an assert after an injected secure-element failure in the same APDU
+ * (CX_ASSERT on a failed derivation) is the app failing closed. A PKI rejection gets no such
  * pass: it models attacker-supplied data, so asserting on it is a real crash. */
 #define FUZZ_EXIT_ASSERT_FAILED 255
 #define FUZZ_EXIT_STACK_CANARY  37

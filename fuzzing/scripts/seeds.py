@@ -86,6 +86,11 @@ def example_body(manifest, cmd):
         tlv = b"".join(_der(tag) + _der(lo) + bytes(lo)
                        for tag, lo, _ in manifest["tlv"][cmd["tlv"]]["tags"])
         n = cmd["tlv_length_prefix"]
+        # The prefix has to hold len(tlv), and prefix plus TLV have to fit max_len.
+        room = cmd["max_len"] - n
+        if n:
+            room = min(room, (1 << (8 * n)) - 1)
+        tlv = tlv[:max(room, 0)]
         body = (len(tlv).to_bytes(n, "big") if n else b"") + tlv
     else:
         body = bytes((0x41 + 7 * j) & 0xFF for j in range(32))
@@ -177,6 +182,10 @@ def main():
     manifest_path = os.path.realpath(args.manifest)
     output_dir = args.output_dir
     if args.build_dir:
+        # Only the build that runs this command: candidate_build_dirs() would also
+        # search a campaign shell's exported BUILD_DIR_FAST (first) and BUILD_DIR_COV.
+        for var in ("BUILD_DIR_FAST", "BUILD_DIR_COV"):
+            os.environ.pop(var, None)
         os.environ["BUILD_DIR"] = os.path.realpath(args.build_dir)
     if args.clean and os.path.isdir(output_dir):
         shutil.rmtree(output_dir)

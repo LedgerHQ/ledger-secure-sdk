@@ -57,6 +57,7 @@ static void fuzz_dispatch(fuzz_step_t *step)
     step->parsed = apdu_parser(&step->cmd, step->apdu, step->apdu_len);
     /* A host APDU the parser rejects never reaches the app on device either. */
     if (step->parsed) {
+        fuzz_env_crypto_failed = 0;
         fuzz_oracle_begin_step();
         fuzz_io_reset_sw();
         sw = app_handle(step);

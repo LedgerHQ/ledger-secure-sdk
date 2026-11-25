@@ -61,7 +61,7 @@ bool fuzz_env_crypto_fails(void);
 /** @brief Same, for wrapped signing mocks: true under either crypto_fail bit. */
 bool fuzz_env_sign_fails(void);
 
-/** @brief Non-zero once a crypto mock failed on purpose during this input. */
+/** @brief Non-zero once a crypto mock failed on purpose during the current APDU. */
 extern uint8_t fuzz_env_crypto_failed;
 
 /**
