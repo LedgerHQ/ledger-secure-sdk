@@ -68,8 +68,6 @@ static void fuzz_dispatch(fuzz_step_t *step)
         if (fuzz_oracle_status_matches_sw) {
             fuzz_oracle_check_status(fuzz_io_last_sw());
         }
-        /* Whole buffer: the response length does not come back from app_handle(). */
-        fuzz_secret_check_buffer("the APDU response", G_io_tx_buffer, sizeof(G_io_tx_buffer));
         fuzz_secret_end_step();
     }
     fuzz_trace_step(step, sw);
@@ -229,7 +227,7 @@ int ledger_harness_entry(const uint8_t *data, size_t size)
         fuzz_run(data, size);
     }
     fuzz_run_cleanup();
-    /* A shadow that unwound through os_sched_exit() ends here. */
-    fuzz_secret_end_step();
+    /* Every shadow ends here, including one that unwound through os_sched_exit(). */
+    fuzz_secret_end_input();
     return 0;
 }

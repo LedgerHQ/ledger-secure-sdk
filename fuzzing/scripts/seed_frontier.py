@@ -119,7 +119,10 @@ class Coverage:
         return self._names[path]
 
     def conditions(self, data):
-        """{(file, line, block): (true count, false count)} of the conditions `data` evaluates."""
+        """{(file, line, block, condition): (true count, false count)} of the conditions `data` evaluates.
+
+        llvm-cov numbers the two sides of a line's n-th condition 2n and 2n + 1.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             inp, raw, prof = (os.path.join(tmp, n) for n in ("input", "p.profraw", "p.profdata"))
             with open(inp, "wb") as fh:
@@ -145,7 +148,7 @@ class Coverage:
                 line, block, branch, taken = row[5:].split(",")
                 if taken == "-":
                     continue
-                key = (name, int(line), int(block))
+                key = (name, int(line), int(block), int(branch) // 2)
                 counts = out.setdefault(key, [0, 0])
                 counts[int(branch) % 2] += int(taken)
         return {k: tuple(v) for k, v in out.items() if sum(v) > 0}
@@ -157,7 +160,8 @@ def _inputs(corpus):
 
 
 def side_name(cond, side):
-    return f"{cond[0]}:{cond[1]} {'true' if side == 0 else 'false'}"
+    nth = f" #{cond[3] + 1}" if cond[3] else ""
+    return f"{cond[0]}:{cond[1]}{nth} {'true' if side == 0 else 'false'}"
 
 
 def main():

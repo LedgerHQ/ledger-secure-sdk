@@ -36,6 +36,8 @@ void fuzz_secret_check_string(const char *what, const char *str)
 
 void fuzz_secret_end_step(void) {}
 
+void fuzz_secret_end_input(void) {}
+
 #else /* ABSOLUTION_KLEE */
 
 /* KLEE intrinsics; klee/klee.h is not on the bitcode include path. */
@@ -179,7 +181,8 @@ void fuzz_secret_check_string(const char *what, const char *str)
         }
         len++;
     }
-    fuzz_secret_check_buffer(what, str, len);
+    /* The terminator too: a key byte the model happened to set to zero still leaks. */
+    fuzz_secret_check_buffer(what, str, (len < FUZZ_SECRET_STRING_MAX) ? len + 1 : len);
 }
 
 /* A path that still allows the native key took no decision on the key. */
@@ -193,6 +196,12 @@ __attribute__((noinline)) static void fuzz_secret_check_branches(void)
 }
 
 void fuzz_secret_end_step(void)
+{
+    fuzz_secret_split = false;
+}
+
+/* Not per APDU: the check pins the key, and a later APDU could no longer leak it. */
+void fuzz_secret_end_input(void)
 {
     if (fuzz_secret_shadow) {
         fuzz_secret_check_branches();

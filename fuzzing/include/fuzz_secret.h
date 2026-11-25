@@ -18,14 +18,16 @@
  * - fuzz_secret_check_buffer() / fuzz_secret_check_string(): a key-dependent
  *   byte in something the host or the user sees is a leak, reported as
  *   testN.secret.err "private key material reaches <sink> (byte N)";
- * - fuzz_secret_end_step(): if the path no longer allows the key the mocks
+ * - fuzz_secret_end_input(): if the path no longer allows the key the mocks
  *   use natively, a branch or a memory index depended on the key. KLEE
  *   reports it as testN.user.err "invalid klee_assume call (provably false)"
  *   with fuzz_secret_check_branches() on the stack.
  *
- * The shadow ends with its APDU and writes a test only for a finding. Mocked
- * crypto returns constants, so a public key or a signature never depends on
- * the key: what does was computed from the raw key bytes by the app.
+ * The shadow runs to the end of the input, so a key one APDU keeps and a later
+ * one sends or branches on is still caught, and it writes a test only for a
+ * finding. Mocked crypto returns constants, so a public key or a signature
+ * never depends on the key: what does was computed from the raw key bytes by
+ * the app.
  */
 
 #include <stdbool.h>
@@ -41,8 +43,11 @@ bool fuzz_secret_active(void);
 /** @brief Report key-dependent bytes in @p buf, which the host or the user sees as @p what. */
 void fuzz_secret_check_buffer(const char *what, const void *buf, size_t len);
 
-/** @brief fuzz_secret_check_buffer() for a NUL-terminated string; NULL is ignored. */
+/** @brief fuzz_secret_check_buffer() for a C string, its NUL included; NULL is ignored. */
 void fuzz_secret_check_string(const char *what, const char *str);
 
-/** @brief The APDU is over: check the shadow for key-dependent branches and end it. */
+/** @brief The APDU is over: the next APDU's first fill splits a new shadow. A shadow carries on. */
 void fuzz_secret_end_step(void);
+
+/** @brief The input is over: check the shadow for key-dependent branches and end it. */
+void fuzz_secret_end_input(void);

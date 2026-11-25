@@ -377,7 +377,7 @@ function(ledger_harness_add_sym_target)
   absolution_add_symbolic_target(
     NAME                  sym_${S_NAME}
     TARGETS               ${S_SOURCES}
-    EXTRA_SOURCES         ${S_EXTRA_SOURCES}
+    EXTRA_SOURCES         ${S_EXTRA_SOURCES} "${LEDGER_FUZZ_DIR}/src/fuzz_host_mem.c"
     HARNESS               ${S_HARNESS}
     ENTRY                 ${S_ENTRY}
     INVARIANT             ${S_INVARIANT}
