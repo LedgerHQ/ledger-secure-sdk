@@ -20,6 +20,8 @@ replay_inputs() {
   shift 3
 
   mkdir -p "${profraw_dir}"
+  # A rerun into the same run directory would otherwise merge stale profiles.
+  find "${profraw_dir}" -maxdepth 1 -name '*.profraw' -delete
   : > "${log_file}"
 
   shopt -s nullglob

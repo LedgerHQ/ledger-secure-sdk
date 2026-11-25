@@ -84,9 +84,8 @@ fuzz_oracle_grants@fuzz_oracle.c
 fuzz_oracle_signed_shown@fuzz_oracle.c
 fuzz_stream_op@nbgl_use_case.c
 
-# Host allocator bookkeeping (mock/alloc/host_mem_alloc.c): 512 live-chunk
-# pointers the fuzzer must never forge.
-host_chunks@host_mem_alloc.c
+# Host allocator context (mock/alloc/host_mem_alloc.c). Its block table is a
+# harness-side static (src/fuzz_host_mem.c), never sampled.
 host_mem_ctx@host_mem_alloc.c
 
 # Linker-script symbol on device; defined by mock/fuzz_runtime.c on the host.

@@ -173,10 +173,15 @@ static size_t fuzz_mutate_step_head(uint8_t *in, size_t size, unsigned int r)
     }
 
     if ((r & 1) == 0 && fuzz_cmd_count > 0) {
-        /* Another command with the same length-field width keeps the framing. */
-        size_t idx = (r >> 8) % fuzz_cmd_count;
-        if ((fuzz_cmd_table[idx].max_len > 255) == (s->f.len_bytes == 2)) {
-            in[s->off] = (uint8_t) idx;
+        /* Keep another command only if the step frames the same: a different
+         * length-field width or a max_len that clamps the body would move
+         * every following step. */
+        const uint8_t old = in[s->off];
+        fuzz_frame_t  f;
+        in[s->off] = (uint8_t) ((r >> 8) % fuzz_cmd_count);
+        fuzz_frame_step(in + s->off, size - s->off, &f);
+        if (f.len_bytes != s->f.len_bytes || f.total != s->f.total) {
+            in[s->off] = old;
         }
     }
     else {

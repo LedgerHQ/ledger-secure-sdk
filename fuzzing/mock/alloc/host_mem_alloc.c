@@ -13,29 +13,30 @@
  * Like the real mem_free(), freeing a pointer this allocator does not own is
  * ignored: Absolution can restore a stale pointer from the prefix, and app
  * cleanup code frees it.
+ *
+ * The block table is not in this file: see fuzz_host_mem.h.
  */
 
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "fuzz_host_mem.h"
 #include "mem_alloc.h"
 
-#define HOST_MEM_MAX_CHUNKS 512
+static int host_mem_ctx;
 
-typedef struct {
-    void  *ptr;
-    size_t size;
-} host_chunk_t;
-
-static host_chunk_t host_chunks[HOST_MEM_MAX_CHUNKS];
-static int          host_mem_ctx;
-
-static host_chunk_t *host_find(const void *ptr)
+__attribute__((weak)) fuzz_host_chunk_t *fuzz_host_mem_chunks(void)
 {
-    for (size_t i = 0; i < HOST_MEM_MAX_CHUNKS; i++) {
-        if (ptr != NULL && host_chunks[i].ptr == ptr) {
-            return &host_chunks[i];
+    return NULL;
+}
+
+static fuzz_host_chunk_t *host_find(const void *ptr)
+{
+    fuzz_host_chunk_t *chunks = fuzz_host_mem_chunks();
+    for (size_t i = 0; i < FUZZ_HOST_MEM_MAX_CHUNKS; i++) {
+        if (ptr != NULL && chunks[i].ptr == ptr) {
+            return &chunks[i];
         }
     }
     return NULL;
@@ -46,10 +47,11 @@ mem_ctx_t __wrap_mem_init(void *heap_start, size_t heap_size)
 {
     (void) heap_start;
     (void) heap_size;
-    for (size_t i = 0; i < HOST_MEM_MAX_CHUNKS; i++) {
-        free(host_chunks[i].ptr);
-        host_chunks[i].ptr  = NULL;
-        host_chunks[i].size = 0;
+    fuzz_host_chunk_t *chunks = fuzz_host_mem_chunks();
+    for (size_t i = 0; i < FUZZ_HOST_MEM_MAX_CHUNKS; i++) {
+        free(chunks[i].ptr);
+        chunks[i].ptr  = NULL;
+        chunks[i].size = 0;
     }
     return (mem_ctx_t) &host_mem_ctx;
 }
@@ -57,10 +59,11 @@ mem_ctx_t __wrap_mem_init(void *heap_start, size_t heap_size)
 void *__wrap_mem_alloc(mem_ctx_t ctx, size_t nb_bytes)
 {
     (void) ctx;
-    host_chunk_t *slot = NULL;
-    for (size_t i = 0; slot == NULL && i < HOST_MEM_MAX_CHUNKS; i++) {
-        if (host_chunks[i].ptr == NULL) {
-            slot = &host_chunks[i];
+    fuzz_host_chunk_t *chunks = fuzz_host_mem_chunks();
+    fuzz_host_chunk_t *slot   = NULL;
+    for (size_t i = 0; slot == NULL && i < FUZZ_HOST_MEM_MAX_CHUNKS; i++) {
+        if (chunks[i].ptr == NULL) {
+            slot = &chunks[i];
         }
     }
     if (slot == NULL || nb_bytes == 0) {
@@ -76,7 +79,7 @@ void *__wrap_mem_alloc(mem_ctx_t ctx, size_t nb_bytes)
 void __wrap_mem_free(mem_ctx_t ctx, void *ptr)
 {
     (void) ctx;
-    host_chunk_t *chunk = host_find(ptr);
+    fuzz_host_chunk_t *chunk = host_find(ptr);
     if (chunk == NULL) {
         return;
     }
@@ -90,8 +93,13 @@ void *__wrap_mem_realloc(mem_ctx_t ctx, void *ptr, size_t size)
     if (ptr == NULL) {
         return __wrap_mem_alloc(ctx, size);
     }
-    host_chunk_t *chunk = host_find(ptr);
+    fuzz_host_chunk_t *chunk = host_find(ptr);
     if (chunk == NULL) {
+        return NULL;
+    }
+    /* As lib_alloc's mem_realloc(): a zero size frees the block. */
+    if (size == 0) {
+        __wrap_mem_free(ctx, ptr);
         return NULL;
     }
     void *grown = __wrap_mem_alloc(ctx, size);

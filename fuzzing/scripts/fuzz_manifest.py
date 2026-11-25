@@ -114,7 +114,8 @@ def _validate_commands(manifest):
         raise ValueError("[env].settings must be a list of at most 16 names")
     for s in settings:
         _ident("[env].settings entry", s)
-    if len(set(settings)) != len(settings):
+    # Compared upper-cased, as the FUZZ_SETTING_<NAME> macros spell them.
+    if len({s.upper() for s in settings}) != len(settings):
         raise ValueError("[env].settings has duplicate names")
 
     # A misspelt key would silently leave its oracle off.
@@ -462,14 +463,16 @@ def _dict_escape(data):
 def write_dictionary(view, output_path, manifest=None):
     """Write a LibFuzzer dictionary file from manifest tokens.
 
-    Sequence targets also get one step header per command, so libFuzzer's
-    dictionary insertion can splice whole new steps into a session.
+    Sequence targets also get one empty step per command (selector, P1 = P2 = 0,
+    a zero length field of the command's width), so libFuzzer's dictionary
+    insertion can splice whole new steps into a session.
     """
     lines = []
     if manifest is not None and view["target"].get("sequence"):
         for cmd in manifest["commands"]:
             sel = command_row(manifest, cmd["name"])
-            lines.append(f'step_{cmd["name"].lower()}="{_dict_escape(bytes([sel, 0, 0]))}"')
+            step = bytes([sel, 0, 0]) + bytes(2 if cmd["max_len"] > 255 else 1)
+            lines.append(f'step_{cmd["name"].lower()}="{_dict_escape(step)}"')
     for tok in view.get("dictionary", {}).get("tokens", []):
         lines.append(f'{tok.get("name", "token")}="{tok.get("value", "")}"')
     _write_if_changed(output_path, "\n".join(lines) + "\n")
