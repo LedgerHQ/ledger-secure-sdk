@@ -125,12 +125,18 @@ def validate_target_branches(target_branches: List[str], branches: List[str]) ->
 
 def get_commits_to_cherry_pick(pull: PullRequest) -> List[str]:
     """Retrieve the list of commits to cherry-pick from the pull request."""
-    commits = [commit.sha for commit in pull.get_commits()]
-    if len(commits) == 0:
+    pull_commits = list(pull.get_commits())
+    if len(pull_commits) == 0:
         logger.error("No commits found. Exiting.")
         sys.exit(1)
+    commits = [commit.sha for commit in pull_commits]
     logger.info("Found commits: %s", commits)
-    set_gh_summary(f":loudspeaker: Found {len(commits)} commits")
+    set_gh_summary(f":loudspeaker: Found {len(commits)} commits\n")
+    for commit in pull_commits:
+        # Commit title = first line of the message
+        title = commit.commit.message.splitlines()[0] if commit.commit.message else ""
+        set_gh_summary(f"- {title}")
+    set_gh_summary("")
     return commits
 
 
