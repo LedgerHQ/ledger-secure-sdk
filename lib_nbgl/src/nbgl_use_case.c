@@ -289,7 +289,6 @@ static const char *pageTitle;
 
 // context for navigation use case
 static nbgl_pageNavigationInfo_t navInfo;
-static bool                      forwardNavOnly;
 static NavType_t                 navType;
 
 static DetailsContext_t detailsContext;
@@ -380,6 +379,19 @@ static void displayTagValueListModal(const nbgl_contentTagValueList_t *tagValues
 static void displaySettingsPage(uint8_t page, bool forceFullRefresh);
 static void displayGenericContextPage(uint8_t pageIdx, bool forceFullRefresh);
 static void pageCallback(int token, uint8_t index);
+
+static uint8_t getNbInfosInPage(uint8_t                       nbInfos,
+                                const nbgl_contentInfoList_t *infosList,
+                                uint8_t                       startIndex,
+                                bool                          withNav);
+static uint8_t getNbSwitchesInPage(uint8_t                           nbSwitches,
+                                   const nbgl_contentSwitchesList_t *switchesList,
+                                   uint8_t                           startIndex,
+                                   bool                              withNav);
+static uint8_t getNbBarsInPage(uint8_t                       nbBars,
+                               const nbgl_contentBarsList_t *barsList,
+                               uint8_t                       startIndex,
+                               bool                          withNav);
 #ifdef NBGL_QRCODE
 static void displayAddressQRCode(void);
 #endif  // NBGL_QRCODE
@@ -1133,10 +1145,6 @@ static void displayReviewPage(uint8_t page, bool forceFullRefresh)
         // if we don't do that we cannot remove the '>' in the navigation bar at the last page
         navInfo.nbPages                      = navInfo.activePage + 1;
         content.infoLongPress.longPressToken = CONFIRM_TOKEN;
-        if (forwardNavOnly) {
-            // remove the "Skip" button
-            navInfo.skipText = NULL;
-        }
     }
 
     // override smallCaseForValue for tag/value types to false
@@ -2642,16 +2650,16 @@ static uint8_t getNbPagesForContent(const nbgl_content_t *content,
                                                     &flag);
         }
         else if (content->type == INFOS_LIST) {
-            nbElementsInPage = nbgl_useCaseGetNbInfosInPage(
-                nbElements, &content->content.infosList, elemIdx, hasNav);
+            nbElementsInPage
+                = getNbInfosInPage(nbElements, &content->content.infosList, elemIdx, hasNav);
         }
         else if (content->type == SWITCHES_LIST) {
-            nbElementsInPage = nbgl_useCaseGetNbSwitchesInPage(
-                nbElements, &content->content.switchesList, elemIdx, hasNav);
+            nbElementsInPage
+                = getNbSwitchesInPage(nbElements, &content->content.switchesList, elemIdx, hasNav);
         }
         else if (content->type == BARS_LIST) {
-            nbElementsInPage = nbgl_useCaseGetNbBarsInPage(
-                nbElements, &content->content.barsList, elemIdx, hasNav);
+            nbElementsInPage
+                = getNbBarsInPage(nbElements, &content->content.barsList, elemIdx, hasNav);
         }
         else if (content->type == CHOICES_LIST) {
             nbElementsInPage = nbgl_useCaseGetNbChoicesInPage(
@@ -3676,29 +3684,6 @@ uint8_t nbgl_useCaseGetNbTagValuesInPage(uint8_t                           nbPai
 }
 
 /**
- * @brief computes the number of tag/values pairs displayable in a page, with the given list of
- * tag/value pairs
- *
- * @param nbPairs number of tag/value pairs to use in \b tagValueList
- * @param tagValueList list of tag/value pairs
- * @param startIndex first index to consider in \b tagValueList
- * @param isSkippable if true, a skip header is added
- * @param requireSpecificDisplay (output) set to true if the tag/value needs a specific display:
- *        - centeredInfo flag is enabled
- *        - the tag/value doesn't fit in a page
- * @return the number of tag/value pairs fitting in a page
- */
-uint8_t nbgl_useCaseGetNbTagValuesInPageExt(uint8_t                           nbPairs,
-                                            const nbgl_contentTagValueList_t *tagValueList,
-                                            uint8_t                           startIndex,
-                                            bool                              isSkippable,
-                                            bool *requireSpecificDisplay)
-{
-    return getNbTagValuesInPage(
-        nbPairs, tagValueList, startIndex, isSkippable, false, false, requireSpecificDisplay);
-}
-
-/**
  * @brief computes the number of infos displayable in a page, with the given list of
  * infos
  *
@@ -3707,10 +3692,10 @@ uint8_t nbgl_useCaseGetNbTagValuesInPageExt(uint8_t                           nb
  * @param startIndex first index to consider in \b infosList
  * @return the number of infos fitting in a page
  */
-uint8_t nbgl_useCaseGetNbInfosInPage(uint8_t                       nbInfos,
-                                     const nbgl_contentInfoList_t *infosList,
-                                     uint8_t                       startIndex,
-                                     bool                          withNav)
+static uint8_t getNbInfosInPage(uint8_t                       nbInfos,
+                                const nbgl_contentInfoList_t *infosList,
+                                uint8_t                       startIndex,
+                                bool                          withNav)
 {
     uint8_t            nbInfosInPage  = 0;
     uint16_t           currentHeight  = 0;
@@ -3757,10 +3742,10 @@ uint8_t nbgl_useCaseGetNbInfosInPage(uint8_t                       nbInfos,
  * @param startIndex first index to consider in \b switchesList
  * @return the number of switches fitting in a page
  */
-uint8_t nbgl_useCaseGetNbSwitchesInPage(uint8_t                           nbSwitches,
-                                        const nbgl_contentSwitchesList_t *switchesList,
-                                        uint8_t                           startIndex,
-                                        bool                              withNav)
+static uint8_t getNbSwitchesInPage(uint8_t                           nbSwitches,
+                                   const nbgl_contentSwitchesList_t *switchesList,
+                                   uint8_t                           startIndex,
+                                   bool                              withNav)
 {
     uint8_t               nbSwitchesInPage = 0;
     uint16_t              currentHeight    = 0;
@@ -3813,10 +3798,10 @@ uint8_t nbgl_useCaseGetNbSwitchesInPage(uint8_t                           nbSwit
  * @param startIndex first index to consider in \b barsList
  * @return the number of bars fitting in a page
  */
-uint8_t nbgl_useCaseGetNbBarsInPage(uint8_t                       nbBars,
-                                    const nbgl_contentBarsList_t *barsList,
-                                    uint8_t                       startIndex,
-                                    bool                          withNav)
+static uint8_t getNbBarsInPage(uint8_t                       nbBars,
+                               const nbgl_contentBarsList_t *barsList,
+                               uint8_t                       startIndex,
+                               bool                          withNav)
 {
     uint8_t  nbBarsInPage   = 0;
     uint16_t currentHeight  = 0;
@@ -3887,30 +3872,6 @@ uint8_t nbgl_useCaseGetNbChoicesInPage(uint8_t                          nbChoice
 }
 
 /**
- * @brief  computes the number of pages necessary to display the given list of tag/value pairs
- *
- * @param tagValueList list of tag/value pairs
- * @return the number of pages necessary to display the given list of tag/value pairs
- */
-uint8_t nbgl_useCaseGetNbPagesForTagValueList(const nbgl_contentTagValueList_t *tagValueList)
-{
-    uint8_t nbPages = 0;
-    uint8_t nbPairs = tagValueList->nbPairs;
-    uint8_t nbPairsInPage;
-    uint8_t i = 0;
-    bool    flag;
-
-    while (i < tagValueList->nbPairs) {
-        // upper margin
-        nbPairsInPage = nbgl_useCaseGetNbTagValuesInPageExt(nbPairs, tagValueList, i, false, &flag);
-        i += nbPairsInPage;
-        nbPairs -= nbPairsInPage;
-        nbPages++;
-    }
-    return nbPages;
-}
-
-/**
  * @deprecated
  * See #nbgl_useCaseHomeAndSettings
  */
@@ -3922,28 +3883,6 @@ void nbgl_useCaseHome(const char                *appName,
                       nbgl_callback_t            quitCallback)
 {
     nbgl_homeAction_t homeAction = {0};
-    useCaseHomeExt(
-        appName, appIcon, tagline, withSettings, &homeAction, topRightCallback, quitCallback);
-}
-
-/**
- * @deprecated
- * See #nbgl_useCaseHomeAndSettings
- */
-void nbgl_useCaseHomeExt(const char                *appName,
-                         const nbgl_icon_details_t *appIcon,
-                         const char                *tagline,
-                         bool                       withSettings,
-                         const char                *actionButtonText,
-                         nbgl_callback_t            actionCallback,
-                         nbgl_callback_t            topRightCallback,
-                         nbgl_callback_t            quitCallback)
-{
-    nbgl_homeAction_t homeAction = {.callback = actionCallback,
-                                    .icon     = NULL,
-                                    .style    = STRONG_HOME_ACTION,
-                                    .text     = actionButtonText};
-
     useCaseHomeExt(
         appName, appIcon, tagline, withSettings, &homeAction, topRightCallback, quitCallback);
 }
@@ -4473,33 +4412,6 @@ void nbgl_useCaseReviewStart(const nbgl_icon_details_t *icon,
 
     pageContext = nbgl_pageDrawInfo(&pageCallback, NULL, &info);
     nbgl_refresh();
-}
-
-/**
- * @deprecated
- * See #nbgl_useCaseReview
- */
-void nbgl_useCaseRegularReview(uint8_t                    initPage,
-                               uint8_t                    nbPages,
-                               const char                *rejectText,
-                               nbgl_layoutTouchCallback_t buttonCallback,
-                               nbgl_navCallback_t         navCallback,
-                               nbgl_choiceCallback_t      choiceCallback)
-{
-    reset_callbacks_and_context();
-
-    // memorize context
-    onChoice       = choiceCallback;
-    onNav          = navCallback;
-    onControls     = buttonCallback;
-    forwardNavOnly = false;
-    navType        = REVIEW_NAV;
-
-    // fill navigation structure
-    UNUSED(rejectText);
-    prepareNavInfo(true, nbPages, getRejectReviewText(TYPE_OPERATION));
-
-    displayReviewPage(initPage, true);
 }
 
 /**

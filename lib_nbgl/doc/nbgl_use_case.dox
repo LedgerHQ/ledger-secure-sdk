@@ -1355,24 +1355,8 @@ or similar APIs.
   page starting at a given index. Sets the *requireSpecificDisplay* output flag when the pair needs
   special rendering (centeredInfo flag or value too long).
 
-- @ref nbgl_useCaseGetNbTagValuesInPageExt() — same as above but also accounts for a potential
-  *skip* header when *isSkippable* is true.
-
-- @ref nbgl_useCaseGetNbInfosInPage() — returns the number of info items (type/content string
-  pairs) that fit in one page starting at a given index.
-
-- @ref nbgl_useCaseGetNbSwitchesInPage() — returns the number of switch items that fit in one
-  page starting at a given index.
-
-- @ref nbgl_useCaseGetNbBarsInPage() — returns the number of touchable bar items that fit in one
-  page starting at a given index.
-
 - @ref nbgl_useCaseGetNbChoicesInPage() — returns the number of radio-choice items that fit in
   one page starting at a given index.
-
-- @ref nbgl_useCaseGetNbPagesForTagValueList() — returns the total number of pages required to
-  display a complete @ref nbgl_contentTagValueList_t. Useful to pre-compute navigation structures
-  before starting a review.
 
 All functions take the navigation bar into account: when a navigation footer is present the
 available area is reduced accordingly.

@@ -283,18 +283,6 @@ void nbgl_useCaseReviewStart(const nbgl_icon_details_t *icon __attribute__((unus
     }
 }
 
-void nbgl_useCaseRegularReview(uint8_t                    initPage __attribute__((unused)),
-                               uint8_t                    nbPages __attribute__((unused)),
-                               const char                *rejectText __attribute__((unused)),
-                               nbgl_layoutTouchCallback_t buttonCallback __attribute__((unused)),
-                               nbgl_navCallback_t         navCallback __attribute__((unused)),
-                               nbgl_choiceCallback_t      choiceCallback)
-{
-    if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
-    }
-}
-
 void nbgl_useCaseStaticReview(const nbgl_contentTagValueList_t *tagValueList
                               __attribute__((unused)),
                               const nbgl_pageInfoLongPress_t *infoLongPress __attribute__((unused)),
@@ -337,17 +325,6 @@ void nbgl_useCaseHome(const char                *appName __attribute__((unused))
 {
 }
 
-void nbgl_useCaseHomeExt(const char                *appName __attribute__((unused)),
-                         const nbgl_icon_details_t *appIcon __attribute__((unused)),
-                         const char                *tagline __attribute__((unused)),
-                         bool                       withSettings __attribute__((unused)),
-                         const char                *actionButtonText __attribute__((unused)),
-                         nbgl_callback_t            actionCallback __attribute__((unused)),
-                         nbgl_callback_t            topRightCallback __attribute__((unused)),
-                         nbgl_callback_t            quitCallback __attribute__((unused)))
-{
-}
-
 void nbgl_useCaseSettings(const char                *settingsTitle __attribute__((unused)),
                           uint8_t                    initPage __attribute__((unused)),
                           uint8_t                    nbPages __attribute__((unused)),
@@ -372,45 +349,6 @@ uint8_t nbgl_useCaseGetNbTagValuesInPage(uint8_t                           nbPai
     return nbPairs;
 }
 
-uint8_t nbgl_useCaseGetNbTagValuesInPageExt(uint8_t                           nbPairs,
-                                            const nbgl_contentTagValueList_t *tagValueList
-                                            __attribute__((unused)),
-                                            uint8_t startIndex __attribute__((unused)),
-                                            bool    isSkippable __attribute__((unused)),
-                                            bool   *requireSpecificDisplay)
-{
-    if (requireSpecificDisplay) {
-        *requireSpecificDisplay = false;
-    }
-    return nbPairs;
-}
-
-uint8_t nbgl_useCaseGetNbInfosInPage(uint8_t                       nbInfos,
-                                     const nbgl_contentInfoList_t *infosList
-                                     __attribute__((unused)),
-                                     uint8_t startIndex __attribute__((unused)),
-                                     bool    withNav __attribute__((unused)))
-{
-    return nbInfos;
-}
-
-uint8_t nbgl_useCaseGetNbSwitchesInPage(uint8_t                           nbSwitches,
-                                        const nbgl_contentSwitchesList_t *switchesList
-                                        __attribute__((unused)),
-                                        uint8_t startIndex __attribute__((unused)),
-                                        bool    withNav __attribute__((unused)))
-{
-    return nbSwitches;
-}
-
-uint8_t nbgl_useCaseGetNbBarsInPage(uint8_t                       nbBars,
-                                    const nbgl_contentBarsList_t *barsList __attribute__((unused)),
-                                    uint8_t startIndex __attribute__((unused)),
-                                    bool    withNav __attribute__((unused)))
-{
-    return nbBars;
-}
-
 uint8_t nbgl_useCaseGetNbChoicesInPage(uint8_t                          nbChoices,
                                        const nbgl_contentRadioChoice_t *choicesList
                                        __attribute__((unused)),
@@ -418,12 +356,6 @@ uint8_t nbgl_useCaseGetNbChoicesInPage(uint8_t                          nbChoice
                                        bool    withNav __attribute__((unused)))
 {
     return nbChoices;
-}
-
-uint8_t nbgl_useCaseGetNbPagesForTagValueList(const nbgl_contentTagValueList_t *tagValueList
-                                              __attribute__((unused)))
-{
-    return 1;
 }
 
 #ifdef NBGL_KEYPAD

@@ -637,28 +637,10 @@ uint8_t nbgl_useCaseGetNbTagValuesInPage(uint8_t                           nbPai
                                          const nbgl_contentTagValueList_t *tagValueList,
                                          uint8_t                           startIndex,
                                          bool                             *requireSpecificDisplay);
-uint8_t nbgl_useCaseGetNbTagValuesInPageExt(uint8_t                           nbPairs,
-                                            const nbgl_contentTagValueList_t *tagValueList,
-                                            uint8_t                           startIndex,
-                                            bool                              isSkippable,
-                                            bool *requireSpecificDisplay);
-uint8_t nbgl_useCaseGetNbInfosInPage(uint8_t                       nbInfos,
-                                     const nbgl_contentInfoList_t *infosList,
-                                     uint8_t                       startIndex,
-                                     bool                          withNav);
-uint8_t nbgl_useCaseGetNbSwitchesInPage(uint8_t                           nbSwitches,
-                                        const nbgl_contentSwitchesList_t *switchesList,
-                                        uint8_t                           startIndex,
-                                        bool                              withNav);
-uint8_t nbgl_useCaseGetNbBarsInPage(uint8_t                       nbBars,
-                                    const nbgl_contentBarsList_t *barsList,
-                                    uint8_t                       startIndex,
-                                    bool                          withNav);
 uint8_t nbgl_useCaseGetNbChoicesInPage(uint8_t                          nbChoices,
                                        const nbgl_contentRadioChoice_t *choicesList,
                                        uint8_t                          startIndex,
                                        bool                             withNav);
-uint8_t nbgl_useCaseGetNbPagesForTagValueList(const nbgl_contentTagValueList_t *tagValueList);
 
 #ifdef NBGL_KEYPAD
 void nbgl_useCaseKeypad(const char             *title,
@@ -682,14 +664,6 @@ DEPRECATED void nbgl_useCaseHome(const char                *appName,
                                  bool                       withSettings,
                                  nbgl_callback_t            topRightCallback,
                                  nbgl_callback_t            quitCallback);
-DEPRECATED void nbgl_useCaseHomeExt(const char                *appName,
-                                    const nbgl_icon_details_t *appIcon,
-                                    const char                *tagline,
-                                    bool                       withSettings,
-                                    const char                *actionButtonText,
-                                    nbgl_callback_t            actionCallback,
-                                    nbgl_callback_t            topRightCallback,
-                                    nbgl_callback_t            quitCallback);
 DEPRECATED void nbgl_useCaseSettings(const char                *settingsTitle,
                                      uint8_t                    initPage,
                                      uint8_t                    nbPages,
@@ -703,12 +677,6 @@ void            nbgl_useCaseReviewStart(const nbgl_icon_details_t *icon,
                                         const char                *rejectText,
                                         nbgl_callback_t            continueCallback,
                                         nbgl_callback_t            rejectCallback);
-DEPRECATED void nbgl_useCaseRegularReview(uint8_t                    initPage,
-                                          uint8_t                    nbPages,
-                                          const char                *rejectText,
-                                          nbgl_layoutTouchCallback_t buttonCallback,
-                                          nbgl_navCallback_t         navCallback,
-                                          nbgl_choiceCallback_t      choiceCallback);
 void            nbgl_useCaseStaticReview(const nbgl_contentTagValueList_t *tagValueList,
                                          const nbgl_pageInfoLongPress_t   *infoLongPress,
                                          const char                       *rejectText,
