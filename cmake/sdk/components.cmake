@@ -77,6 +77,10 @@ if(ENABLE_TLV_LIBRARY)
     _ledger_sdk_component(lib_tlv lib_tlv)
 endif()
 
+if(ENABLE_BECH32_LIBRARY)
+    _ledger_sdk_component(libraries/data/bech32 lib_data_bech32)
+endif()
+
 if(ENABLE_RLP_LIBRARY)
     _ledger_sdk_component(libraries/data/rlp lib_data_rlp)
 endif()
@@ -97,7 +101,8 @@ list(REMOVE_DUPLICATES _ledger_sdk_targets)
 #######################################################################
 if(NOT LEDGER_DEVICE_BUILD)
     set(_ledger_host_dirs
-        lib_alloc lib_ccid libraries/data/rlp lib_cxng lib_lists lib_nfc lib_pki lib_standard_app
+        lib_alloc lib_ccid libraries/data/bech32 libraries/data/rlp lib_cxng lib_lists lib_nfc lib_pki
+        lib_standard_app
         lib_stusb lib_stusb_impl lib_tlv lib_u2f qrcode
         app_features/common app_features/transaction_check app_features/gating)
     if(ENABLE_ADDRESS_BOOK)
