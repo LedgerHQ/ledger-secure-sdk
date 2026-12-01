@@ -1,0 +1,45 @@
+name: Tag commit summary
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tag_summary:
+    name: "List commits of ${{ github.ref_name }}"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Summarize commits
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # vM.N.P -> M is the API level
+          LEVEL="${TAG#v}"
+          LEVEL="${LEVEL%%.*}"
+
+          # Nearest previous tag of the same API level
+          PREV=$(git describe --tags --abbrev=0 --match "v${LEVEL}.*" "${TAG}^" 2>/dev/null || true)
+
+          {
+            echo "## ${TAG} (API_LEVEL_${LEVEL})"
+            echo
+            if [ -n "$PREV" ]; then
+              RANGE="${PREV}..${TAG}"
+              echo ":loudspeaker: Commits since ${PREV}"
+            else
+              RANGE="${TAG}^!"
+              echo ":loudspeaker: No previous v${LEVEL}.* tag, showing the tagged commit only"
+            fi
+            echo
+            git log --no-merges --format='- %s' "${RANGE}"
+          } >> "${GITHUB_STEP_SUMMARY}"
