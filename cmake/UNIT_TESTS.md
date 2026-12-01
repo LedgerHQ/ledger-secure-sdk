@@ -37,6 +37,7 @@ and optionally `coverage.xml` (Cobertura) if `lcov_cobertura` is installed.
 | `io_legacy/unit-tests/`             | Legacy IO: one pending command at a time, CTAP cancel |
 | `lib_alloc/unit-tests/`             | Dynamic memory allocator and utility wrappers         |
 | `lib_bagl/unit-tests/`              | BAGL label animations (classic and circular tickers)  |
+| `libraries/data/rlp/unit-tests/`         | RLP header decoding (lengths, canonical form, bounds) |
 | `lib_lists/unit-tests/`             | Generic singly- and doubly-linked list library        |
 | `lib_nbgl/unit-tests/`              | NBGL use cases (Nano page navigation, touch value aliases), NBGL pages |
 | `lib_standard_app/unit-tests/`      | Standard app helpers (APDU parsing, buffers, formats) and app storage |
