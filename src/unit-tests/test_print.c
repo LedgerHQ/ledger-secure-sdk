@@ -194,6 +194,13 @@ void test_snprintf_signed_decimal(void)
     TEST_ASSERT_EQUAL_STRING("0|4662|   42|00042", output_buffer);
 }
 
+void test_snprintf_negative_decimal(void)
+{
+    snprintf(
+        output_buffer, sizeof(output_buffer), "%d|%d|%6d|%06d", -42, (int) 0x80000000, -42, -42);
+    TEST_ASSERT_EQUAL_STRING("-42|-2147483648|   -42|-00042", output_buffer);
+}
+
 void test_snprintf_unsigned_decimal(void)
 {
     snprintf(output_buffer, sizeof(output_buffer), "%u|%u|%u", 0u, 4662u, 4294967295u);
@@ -680,6 +687,7 @@ int main(void)
     RUN_TEST(test_snprintf_string_and_char);
     RUN_TEST(test_snprintf_string_with_length);
     RUN_TEST(test_snprintf_signed_decimal);
+    RUN_TEST(test_snprintf_negative_decimal);
     RUN_TEST(test_snprintf_unsigned_decimal);
     RUN_TEST(test_snprintf_hex);
     RUN_TEST(test_snprintf_pointer);

@@ -345,16 +345,17 @@ static int vformat_internal(output_func_t output,
                 }
 
                 case 'd': {
-                    ulValue = va_arg(vaArgP, unsigned int);
-                    ulPos   = 0;
+                    int iValue = va_arg(vaArgP, int);
+                    ulPos      = 0;
 
-                    if ((long) ulValue < 0) {
-                        // Explicit cast to handle sign extension correctly
-                        ulValue = -(long) ((int) ulValue);
+                    if (iValue < 0) {
+                        // Unsigned negation: well defined for INT_MIN, whatever the width of long
+                        ulValue = 0UL - (unsigned long) iValue;
                         ulNeg   = 1;
                     }
                     else {
-                        ulNeg = 0;
+                        ulValue = (unsigned long) iValue;
+                        ulNeg   = 0;
                     }
 
                     ulBase = 10;
