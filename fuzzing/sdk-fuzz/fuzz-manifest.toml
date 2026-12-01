@@ -102,6 +102,28 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_rlp"
+key_files = ["libraries/data/rlp/rlp_utils.c"]
+seeds = { ins = [0x01, 0x02] }
+
+[targets.dictionary]
+tokens = [
+    { name = "rlp_single_max",  value = "\\x7F" },
+    { name = "rlp_str_empty",   value = "\\x80" },
+    { name = "rlp_str_short_max", value = "\\xB7" },
+    { name = "rlp_str_len1",    value = "\\xB8" },
+    { name = "rlp_str_len4",    value = "\\xBB" },
+    { name = "rlp_str_len5",    value = "\\xBC" },
+    { name = "rlp_list_empty",  value = "\\xC0" },
+    { name = "rlp_list_short_max", value = "\\xF7" },
+    { name = "rlp_list_len1",   value = "\\xF8" },
+    { name = "rlp_list_len4",   value = "\\xFB" },
+    { name = "rlp_list_len8",   value = "\\xFF" },
+    { name = "rlp_len_55",      value = "\\x37" },
+    { name = "rlp_len_56",      value = "\\x38" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bip32"
 key_files = ["lib_standard_app/bip32.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
