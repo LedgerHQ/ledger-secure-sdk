@@ -154,6 +154,111 @@ void test_snprintf_small_buffer(void)
 }
 
 // ****************************************************************************
+// Unit Tests for snprintf basic format specifiers
+// ****************************************************************************
+
+// The SDK specifiers (%.*H, %.*h, %.*s taking an unsigned long) are not known by the compiler.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat"
+#pragma GCC diagnostic ignored "-Wformat-extra-args"
+#pragma GCC diagnostic ignored "-Wformat-zero-length"
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+
+void test_snprintf_empty_format(void)
+{
+    char buf[8] = "xxxxxxx";
+
+    TEST_ASSERT_EQUAL_INT(0, snprintf(buf, sizeof(buf), ""));
+    TEST_ASSERT_EQUAL_STRING("", buf);
+}
+
+void test_snprintf_string_and_char(void)
+{
+    int written = snprintf(output_buffer, sizeof(output_buffer), "[%s|%c|%%]", "abc", 'Z');
+
+    TEST_ASSERT_EQUAL_STRING("[abc|Z|%]", output_buffer);
+    TEST_ASSERT_EQUAL_INT(9, written);
+}
+
+void test_snprintf_string_with_length(void)
+{
+    size_t len = 3;
+
+    snprintf(output_buffer, sizeof(output_buffer), "<%.*s>", len, "abcdef");
+    TEST_ASSERT_EQUAL_STRING("<abc>", output_buffer);
+}
+
+void test_snprintf_signed_decimal(void)
+{
+    snprintf(output_buffer, sizeof(output_buffer), "%d|%d|%5d|%05d", 0, 4662, 42, 42);
+    TEST_ASSERT_EQUAL_STRING("0|4662|   42|00042", output_buffer);
+}
+
+void test_snprintf_unsigned_decimal(void)
+{
+    snprintf(output_buffer, sizeof(output_buffer), "%u|%u|%u", 0u, 4662u, 4294967295u);
+    TEST_ASSERT_EQUAL_STRING("0|4662|4294967295", output_buffer);
+}
+
+void test_snprintf_hex(void)
+{
+    snprintf(
+        output_buffer, sizeof(output_buffer), "%x|%X|%08x|%02X", 0xBEEFu, 0xBEEFu, 0x1Fu, 0x5u);
+    TEST_ASSERT_EQUAL_STRING("beef|BEEF|0000001f|05", output_buffer);
+}
+
+void test_snprintf_pointer(void)
+{
+    snprintf(output_buffer, sizeof(output_buffer), "%p", (void *) (uintptr_t) 0x1234);
+    TEST_ASSERT_EQUAL_STRING("1234", output_buffer);
+}
+
+void test_snprintf_hex_dump(void)
+{
+    const uint8_t data[] = {0x00, 0x0F, 0xA5, 0xFF};
+    size_t        len    = sizeof(data);
+
+    snprintf(output_buffer, sizeof(output_buffer), "%.*H|%.*h", len, data, len, data);
+    TEST_ASSERT_EQUAL_STRING("000FA5FF|000fa5ff", output_buffer);
+
+    snprintf(output_buffer, sizeof(output_buffer), "[%.*H]", (size_t) 0, data);
+    TEST_ASSERT_EQUAL_STRING("[]", output_buffer);
+}
+
+void test_snprintf_exact_fit_and_truncation(void)
+{
+    char buf[6 + 1];
+    int  written;
+
+    // The buffer holds exactly the string and its terminator.
+    written = snprintf(buf, 5 + 1, "%s", "Hello");
+    TEST_ASSERT_EQUAL_STRING("Hello", buf);
+    TEST_ASSERT_EQUAL_INT(5, written);
+
+    // One byte short: truncated, but the length that would have been written is returned.
+    written = snprintf(buf, 4 + 1, "%s", "Hello");
+    TEST_ASSERT_EQUAL_STRING("Hell", buf);
+    TEST_ASSERT_EQUAL_INT(5, written);
+
+    // Truncation inside a number conversion.
+    written = snprintf(buf, 3 + 1, "%u", 123456u);
+    TEST_ASSERT_EQUAL_STRING("123", buf);
+    TEST_ASSERT_EQUAL_INT(6, written);
+}
+
+void test_snprintf_bad_params(void)
+{
+    char buf[8] = "xxxxxxx";
+
+    TEST_ASSERT_EQUAL_INT(-1, snprintf(NULL, 8, "abc"));
+    TEST_ASSERT_EQUAL_INT(-1, snprintf(buf, 0, "abc"));
+    // Unknown conversion.
+    TEST_ASSERT_EQUAL_INT(-1, snprintf(buf, sizeof(buf), "%q", 1));
+}
+
+#pragma GCC diagnostic pop
+
+// ****************************************************************************
 // Unit Tests for snprintf with UTF-8 strings
 // ****************************************************************************
 
@@ -570,6 +675,17 @@ int main(void)
     RUN_TEST(test_snprintf_lld);
     RUN_TEST(test_snprintf_llX_padded);
     RUN_TEST(test_snprintf_small_buffer);
+    // snprintf basic format specifiers
+    RUN_TEST(test_snprintf_empty_format);
+    RUN_TEST(test_snprintf_string_and_char);
+    RUN_TEST(test_snprintf_string_with_length);
+    RUN_TEST(test_snprintf_signed_decimal);
+    RUN_TEST(test_snprintf_unsigned_decimal);
+    RUN_TEST(test_snprintf_hex);
+    RUN_TEST(test_snprintf_pointer);
+    RUN_TEST(test_snprintf_hex_dump);
+    RUN_TEST(test_snprintf_exact_fit_and_truncation);
+    RUN_TEST(test_snprintf_bad_params);
     // snprintf utf-8 tests
     RUN_TEST(test_snprintf_utf8_small_buffer);
     RUN_TEST(test_snprintf_utf8_strings_2);
