@@ -124,6 +124,26 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_base64"
+key_files = ["libraries/data/base64/base64.c"]
+seeds = { ins = [0x01, 0x02, 0x03] }
+
+[targets.dictionary]
+tokens = [
+    { name = "b64_pad1",   value = "=" },
+    { name = "b64_pad2",   value = "==" },
+    { name = "b64_plus",   value = "+" },
+    { name = "b64_slash",  value = "/" },
+    { name = "b64_minus",  value = "-" },
+    { name = "b64_under",  value = "_" },
+    { name = "b64_foo",    value = "Zm9v" },
+    { name = "b64_f",      value = "Zg==" },
+    { name = "b64_fo",     value = "Zm8=" },
+    { name = "b64_foobar", value = "Zm9vYmFy" },
+    { name = "b64_nonzero_trailing", value = "Zh==" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bech32"
 key_files = ["libraries/data/bech32/segwit_addr.c"]
 seeds = { ins = [0x01, 0x02, 0x03, 0x04] }
