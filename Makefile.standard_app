@@ -146,6 +146,10 @@ endif
 #####################################################################
 #                            CODEC LIBRARIES                        #
 #####################################################################
+ifeq ($(ENABLE_BECH32_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/bech32
+endif
+
 ifeq ($(ENABLE_RLP_LIBRARY), 1)
     SDK_SOURCE_PATH += libraries/data/rlp
 endif
