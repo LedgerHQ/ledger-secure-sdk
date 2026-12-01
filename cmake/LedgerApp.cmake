@@ -207,6 +207,20 @@ function(_ledger_app)
         USES_TERMINAL
         VERBATIM)
 
+    # Same as `make scan-build`: a separate build, under the Clang Static Analyzer.
+    set(SCAN_BUILD scan-build CACHE STRING "Clang Static Analyzer driver")
+    set(_scan_dir ${CMAKE_BINARY_DIR}/scan)
+    add_custom_target(scan-build
+        COMMAND ${SCAN_BUILD} --use-cc=${CMAKE_C_COMPILER}
+                -analyze-headers -enable-checker security -enable-checker unix -enable-checker valist
+                --status-bugs -o ${_scan_dir}/output-scan
+                ${CMAKE_COMMAND}
+                    -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${_scan_dir}/build -DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt
+                    -DGENERATOR=${CMAKE_GENERATOR} -DTOOLCHAIN=${CMAKE_TOOLCHAIN_FILE}
+                    -P ${LEDGER_SDK_ROOT}/cmake/app/scan_build.cmake
+        USES_TERMINAL
+        VERBATIM)
+
     # Same outputs as `make listvariants` and `make listparams`, read by the guidelines enforcer.
     list(JOIN ARG_VARIANTS " " _variants)
     add_custom_target(listvariants
