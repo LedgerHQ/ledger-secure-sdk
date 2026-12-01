@@ -284,6 +284,14 @@ cmake --build --preset flex --target load
 cmake --build --preset flex --target delete
 ```
 
+As `make scan-build`, a device build can be analyzed with the Clang Static Analyzer. The target
+rebuilds the app in `scan/build` of the build directory with the same options, and writes the report to
+`scan/output-scan`; `SCAN_BUILD` selects another driver. It fails when bugs are found:
+
+```bash
+cmake --build --preset flex --target scan-build
+```
+
 ### 2.4. Build options
 
 The make variables are CMake options of the same name and effect, set at configure time:
