@@ -340,7 +340,16 @@ ifneq ($(DISABLE_STANDARD_SEPROXYHAL), 1)
 endif
 
 ifneq ($(DISABLE_STANDARD_APP_FILES), 1)
-SDK_SOURCE_PATH += lib_standard_app libraries/data/bip32
+SDK_SOURCE_PATH += lib_standard_app libraries/data/bip32 libraries/data/base58
+endif
+
+# bip32 and base58 are part of the standard app files; these flags select them on their own.
+ifeq ($(ENABLE_BIP32_LIBRARY), 1)
+SDK_SOURCE_PATH += libraries/data/bip32
+endif
+
+ifeq ($(ENABLE_BASE58_LIBRARY), 1)
+SDK_SOURCE_PATH += libraries/data/base58
 endif
 
 ifneq ($(DISABLE_STANDARD_APP_SYNC_RAPDU), 1)

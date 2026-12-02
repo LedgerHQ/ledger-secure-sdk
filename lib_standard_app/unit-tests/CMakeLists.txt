@@ -12,13 +12,6 @@ set(STDAPP_COMPILE_DEFS
 )
 
 ledger_unit_tests_add_test(
-    NAME         test_base58
-    SOURCES      ${LEDGER_SDK_ROOT}/lib_standard_app/base58.c
-    INCLUDE_DIRS ${STDAPP_INCLUDE_DIRS}
-    COMPILE_DEFS ${STDAPP_COMPILE_DEFS}
-)
-
-ledger_unit_tests_add_test(
     NAME         test_buffer
     SOURCES      ${LEDGER_SDK_ROOT}/lib_standard_app/buffer.c
                  ${LEDGER_SDK_ROOT}/libraries/data/bip32/bip32.c
