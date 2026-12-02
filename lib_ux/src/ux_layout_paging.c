@@ -103,12 +103,13 @@ const bagl_element_t *ux_layout_paging_prepro_common(const bagl_element_t *eleme
         case 0x13: {
             unsigned int lineidx = (element->component.userid & 0xF) - 1;
             if (lineidx < UX_LAYOUT_PAGING_LINE_COUNT && G_ux.layout_paging.lengths[lineidx]) {
-                SPRINTF(G_ux.string_buffer,
-                        "%.*s",
-                        // avoid overflow
-                        MIN(sizeof(G_ux.string_buffer) - 1, G_ux.layout_paging.lengths[lineidx]),
-                        (text ? STRPIC(text) : G_ux.externalText)
-                            + G_ux.layout_paging.offsets[lineidx]);
+                SPRINTF(
+                    G_ux.string_buffer,
+                    "%.*s",
+                    // avoid overflow
+                    (int) MIN(sizeof(G_ux.string_buffer) - 1, G_ux.layout_paging.lengths[lineidx]),
+                    (text ? STRPIC(text) : G_ux.externalText)
+                        + G_ux.layout_paging.offsets[lineidx]);
                 G_ux.tmp_element.text = G_ux.string_buffer;
 
                 G_ux.tmp_element.component.font_id
@@ -268,7 +269,7 @@ void ux_layout_paging_init_common(unsigned int                 stack_slot,
             // ask the paging to start at the last page.
             // This step must be performed after the 'ux_layout_paging_reset' call,
             // thus we cannot mutualize the call with the one in the 'forward' case.
-            G_ux.layout_paging.current = -1UL;
+            G_ux.layout_paging.current = -1U;
             break;
         case FLOW_DIRECTION_FORWARD:
             // open the first page
@@ -299,7 +300,7 @@ void ux_layout_paging_init_common(unsigned int                 stack_slot,
 
     // count total number of pages
     G_ux.layout_paging.count
-        = ux_layout_paging_compute(text, -1UL, &G_ux.layout_paging, font_id);  // at least one page
+        = ux_layout_paging_compute(text, -1U, &G_ux.layout_paging, font_id);  // at least one page
 
     if (G_ux.layout_paging.count == 0) {
         ux_layout_paging_reset();

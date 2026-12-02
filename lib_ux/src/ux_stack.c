@@ -213,7 +213,7 @@ const bagl_element_t *ux_stack_display_element_callback(const bagl_element_t *el
                 return 0;
             }
             // legacy forvery old ux on blue and nano s
-            if ((unsigned int) el != 1) {
+            if ((uintptr_t) el != 1) {
                 element = el;
             }
         }
@@ -256,7 +256,7 @@ void ux_stack_display_elements(ux_stack_slot_t *slot)
                 }
                 else {
                     // legacy support
-                    if ((unsigned int) el != 1) {
+                    if ((uintptr_t) el != 1) {
                         element = el;
                     }
                     io_seph_ux_display_bagl_element(element);
