@@ -725,7 +725,7 @@ int32_t USBD_LEDGER_HID_U2F_data_ready(USBD_HandleTypeDef *pdev,
                     length_ok = false;
                 }
                 else if (handle->transport_data.rx_message_length == (APDU_MIN_HEADER + 3)) {
-                    if (buffer[APDU_MIN_HEADER] != 0) {
+                    if (handle->transport_data.rx_message_buffer[APDU_MIN_HEADER] != 0) {
                         // Short encoding or bad length
                         // We don't support short encoding
                         length_ok = false;
