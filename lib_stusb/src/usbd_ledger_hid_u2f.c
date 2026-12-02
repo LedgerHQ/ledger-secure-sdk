@@ -151,8 +151,8 @@ const uint8_t LEDGER_HID_U2F_descriptors[32] = {
     0x00,                                     // bAlternateSetting  : 0
     0x02,                                     // bNumEndpoints      : 2
     0x03,                                     // bInterfaceClass    : HID
-    0x01,                                     // bInterfaceSubClass : boot
-    0x01,                                     // bInterfaceProtocol : keyboard
+    0x00,                                     // bInterfaceSubClass : none
+    0x00,                                     // bInterfaceProtocol : none
     USBD_IDX_PRODUCT_STR,                     // iInterface         :
 
     /************** HID descriptor ************************************/
@@ -160,7 +160,7 @@ const uint8_t LEDGER_HID_U2F_descriptors[32] = {
     HID_DESCRIPTOR_TYPE,                      // bDescriptorType : HID
     0x11,                                     // bcdHID
     0x01,                                     // bcdHID          : V1.11
-    0x21,                                     // bCountryCode    : US
+    0x00,                                     // bCountryCode    : not supported
     0x01,                                     // bNumDescriptors : 1
     HID_REPORT_DESCRIPTOR_TYPE,               // bDescriptorType : report
     sizeof(LEDGER_HID_U2F_report_descriptor), // wItemLength
