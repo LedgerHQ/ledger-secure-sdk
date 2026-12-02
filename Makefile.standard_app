@@ -146,6 +146,11 @@ endif
 #####################################################################
 #                            CODEC LIBRARIES                        #
 #####################################################################
+# BIP44 is built on the BIP32 path patterns.
+ifeq ($(ENABLE_BIP44_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/bip44 libraries/data/bip32
+endif
+
 ifeq ($(ENABLE_BASE64_LIBRARY), 1)
     SDK_SOURCE_PATH += libraries/data/base64
 endif

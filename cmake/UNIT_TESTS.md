@@ -39,6 +39,7 @@ and optionally `coverage.xml` (Cobertura) if `lcov_cobertura` is installed.
 | `lib_bagl/unit-tests/`              | BAGL label animations (classic and circular tickers)  |
 | `libraries/data/bigint/unit-tests/`            | 128 and 256-bit integers (arithmetic, formatting)     |
 | `libraries/data/bip32/unit-tests/`       | BIP32 path reading, formatting and pattern matching   |
+| `libraries/data/bip44/unit-tests/`       | BIP44 standard paths (Bitcoin reference, parameters)  |
 | `libraries/data/base64/unit-tests/`      | Base64 encoding and strict decoding (standard and URL) |
 | `libraries/data/bech32/unit-tests/`      | Bech32, Bech32m and SegWit addresses                  |
 | `libraries/data/rlp/unit-tests/`         | RLP header decoding, item reader and encoder (canonical form, bounds) |
