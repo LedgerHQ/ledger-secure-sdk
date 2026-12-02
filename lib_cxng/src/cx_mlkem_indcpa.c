@@ -102,7 +102,7 @@ cx_err_t MLKEM_INDCPA_enc(uint8_t                  *c,
                           size_t                    m_len,
                           const uint8_t            *pk,
                           size_t                    pk_len,
-                          const uint8_t             coins[2 * MLKEM_SYMBYTES],
+                          const uint8_t             coins[MLKEM_SYMBYTES],
                           const MLKEM_param_info_t *p)
 {
     uint8_t seed[MLKEM_SYMBYTES] = {0};
