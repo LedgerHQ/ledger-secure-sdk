@@ -96,7 +96,7 @@ apdu_chunks_status_t apdu_chunks_reassemble(apdu_chunks_owner_t owner,
         }
     }
 
-    if ((s_chunk_received > s_chunk_total) || (len > (s_chunk_total - s_chunk_received))) {
+    if ((s_chunk_received > s_chunk_total) || (len > (size_t) (s_chunk_total - s_chunk_received))) {
         PRINTF(
             "[APDU chunks] Chunk overflow: %u + %zu > %u\n", s_chunk_received, len, s_chunk_total);
         s_chunk_total = 0;
