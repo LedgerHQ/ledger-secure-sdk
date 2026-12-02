@@ -4,7 +4,6 @@
 #include "parser.h"
 
 #include <string.h>
-#include <assert.h>
 #include "bip32.h"
 
 #include "fuzz_harness.h"
