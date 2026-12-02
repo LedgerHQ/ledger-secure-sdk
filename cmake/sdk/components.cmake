@@ -89,6 +89,10 @@ if(ENABLE_RLP_LIBRARY)
     _ledger_sdk_component(libraries/data/rlp lib_data_rlp)
 endif()
 
+if(ENABLE_BIGINT_LIBRARY)
+    _ledger_sdk_component(libraries/data/bigint lib_data_bigint)
+endif()
+
 if(ENABLE_PKI_LIBRARY)
     _ledger_sdk_component(lib_pki lib_pki)
 endif()
@@ -107,7 +111,7 @@ if(NOT LEDGER_DEVICE_BUILD)
     set(_ledger_host_dirs
         lib_alloc lib_ccid libraries/data/base64 libraries/data/bech32 libraries/data/rlp lib_cxng lib_lists lib_nfc lib_pki
         lib_standard_app
-        lib_stusb lib_stusb_impl lib_tlv lib_u2f qrcode
+        lib_stusb lib_stusb_impl lib_tlv lib_u2f libraries/data/bigint qrcode
         app_features/common app_features/transaction_check app_features/gating)
     if(ENABLE_ADDRESS_BOOK)
         list(APPEND _ledger_host_dirs app_features/address_book)
