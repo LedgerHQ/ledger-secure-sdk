@@ -92,6 +92,10 @@ bool divmod256(const uint256_t *l, const uint256_t *r, uint256_t *div, uint256_t
 /**
  * Format the number in a base from 2 to 16, with lowercase digits.
  *
+ * @param[in]  number
+ *   Number to format.
+ * @param[in]  base
+ *   Base from 2 to 16.
  * @param[out] out
  *   Output buffer, null-terminated on success. If it is too small it receives "..." (or an empty
  *   string if it has fewer than 4 bytes).

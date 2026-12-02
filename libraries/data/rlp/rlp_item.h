@@ -92,6 +92,8 @@ bool rlp_item_to_uint64(const rlp_item_t *item, uint64_t *value);
 /**
  * Read an item as a big-endian unsigned integer of any size, for instance to load a 256-bit value.
  *
+ * @param[in]  item
+ *   Item to read.
  * @param[out] bytes
  *   Start of the integer, without leading zero byte. Zero has no byte.
  * @param[out] len

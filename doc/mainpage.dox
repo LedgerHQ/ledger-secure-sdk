@@ -24,6 +24,16 @@ This section contains the interfaces necessary to interact with the BLE stack.
 
 The @subpage cxng_mainpage page contains all information necessary to understand Cryptographic Library
 
+@section codec_presentation Codec Libraries
+
+The @subpage codec_mainpage page contains all information necessary to use the Base58, Base64, Bech32,
+BIP32, BIP44 and RLP libraries.
+
+@section bigint_presentation 128 and 256-bit Integers
+
+The @subpage bigint_mainpage page contains all information necessary to use the 128 and 256-bit
+integer library.
+
 @section list_presentation Generic Linked List Library
 
 The @subpage list_mainpage page contains all information necessary to use the Generic Linked List library.
