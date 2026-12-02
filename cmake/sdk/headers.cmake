@@ -15,6 +15,7 @@ set(LEDGER_SDK_INCLUDE_DIRS
     ${LEDGER_SDK_ROOT}/lib_blewbxx/include
     ${LEDGER_SDK_ROOT}/lib_blewbxx_impl/include
     ${LEDGER_SDK_ROOT}/lib_ccid/include
+    ${LEDGER_SDK_ROOT}/libraries/data/bip32
     ${LEDGER_SDK_ROOT}/lib_cxng/include
     ${LEDGER_SDK_ROOT}/lib_cxng/src
     ${LEDGER_SDK_ROOT}/lib_lists

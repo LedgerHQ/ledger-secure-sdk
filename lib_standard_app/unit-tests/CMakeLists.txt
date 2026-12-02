@@ -19,17 +19,9 @@ ledger_unit_tests_add_test(
 )
 
 ledger_unit_tests_add_test(
-    NAME         test_bip32
-    SOURCES      ${LEDGER_SDK_ROOT}/lib_standard_app/bip32.c
-                 ${LEDGER_SDK_ROOT}/lib_standard_app/read.c
-    INCLUDE_DIRS ${STDAPP_INCLUDE_DIRS}
-    COMPILE_DEFS ${STDAPP_COMPILE_DEFS}
-)
-
-ledger_unit_tests_add_test(
     NAME         test_buffer
     SOURCES      ${LEDGER_SDK_ROOT}/lib_standard_app/buffer.c
-                 ${LEDGER_SDK_ROOT}/lib_standard_app/bip32.c
+                 ${LEDGER_SDK_ROOT}/libraries/data/bip32/bip32.c
                  ${LEDGER_SDK_ROOT}/lib_standard_app/varint.c
                  ${LEDGER_SDK_ROOT}/lib_standard_app/write.c
                  ${LEDGER_SDK_ROOT}/lib_standard_app/read.c
