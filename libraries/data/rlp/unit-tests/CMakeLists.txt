@@ -9,3 +9,12 @@ ledger_unit_tests_add_test(
                  ${UT_INCLUDE_DIRS_SDK}
     COMPILE_DEFS ${UT_COMPILE_DEFS_SDK}
 )
+
+ledger_unit_tests_add_test(
+    NAME         test_rlp_item
+    SOURCES      ${LEDGER_SDK_ROOT}/libraries/data/rlp/rlp_item.c
+                 ${LEDGER_SDK_ROOT}/libraries/data/rlp/rlp_utils.c
+    INCLUDE_DIRS ${LEDGER_SDK_ROOT}/libraries/data/rlp
+                 ${UT_INCLUDE_DIRS_SDK}
+    COMPILE_DEFS ${UT_COMPILE_DEFS_SDK}
+)
