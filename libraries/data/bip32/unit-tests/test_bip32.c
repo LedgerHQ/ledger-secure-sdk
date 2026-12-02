@@ -249,6 +249,62 @@ void test_bip32_format_simple_invalid_parameters(void)
     TEST_ASSERT_FALSE(bip32_path_format_simple(&none, out, sizeof(out)));
 }
 
+void test_bip32_format_truncated_output_is_an_error(void)
+{
+    const uint32_t number[]   = {12345};
+    const uint32_t two[]      = {0x8000002C, 12345};
+    char           out[16];
+
+    // "12345" needs 6 bytes with the terminator.
+    TEST_ASSERT_TRUE(bip32_path_format(number, 1, out, 6));
+    TEST_ASSERT_EQUAL_STRING("12345", out);
+    for (size_t size = 1; size < 6; size++) {
+        memset(out, 'x', sizeof(out));
+        TEST_ASSERT_FALSE(bip32_path_format(number, 1, out, size));
+        for (size_t i = 0; i < size; i++) {
+            TEST_ASSERT_EQUAL_CHAR('\0', out[i]);
+        }
+    }
+
+    // "44'/12345" needs 10 bytes.
+    TEST_ASSERT_TRUE(bip32_path_format(two, 2, out, 10));
+    TEST_ASSERT_EQUAL_STRING("44'/12345", out);
+    for (size_t size = 1; size < 10; size++) {
+        memset(out, 'x', sizeof(out));
+        TEST_ASSERT_FALSE(bip32_path_format(two, 2, out, size));
+        for (size_t i = 0; i < size; i++) {
+            TEST_ASSERT_EQUAL_CHAR('\0', out[i]);
+        }
+    }
+}
+
+void test_bip32_format_every_shorter_buffer_fails(void)
+{
+    const uint32_t path[] = {0x8000002C, 0x80000000, 0x80000000, 0, 0};
+    char           out[32];
+
+    // "44'/0'/0'/0/0" is 13 characters, 14 with the terminator.
+    TEST_ASSERT_TRUE(bip32_path_format(path, 5, out, 14));
+    TEST_ASSERT_EQUAL_STRING("44'/0'/0'/0/0", out);
+    for (size_t size = 1; size < 14; size++) {
+        memset(out, 'x', sizeof(out));
+        TEST_ASSERT_FALSE(bip32_path_format(path, 5, out, size));
+        for (size_t i = 0; i < size; i++) {
+            TEST_ASSERT_EQUAL_CHAR('\0', out[i]);
+        }
+    }
+}
+
+void test_bip32_format_without_output(void)
+{
+    const uint32_t path[] = {0};
+    char           out[4] = "abc";
+
+    TEST_ASSERT_FALSE(bip32_path_format(path, 1, out, 0));
+    TEST_ASSERT_FALSE(bip32_path_format(path, 1, NULL, 4));
+    TEST_ASSERT_EQUAL_STRING("abc", out);
+}
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -266,5 +322,8 @@ int main(void) {
     RUN_TEST(test_bip32_read_big_endian_values);
     RUN_TEST(test_bip32_read_input_and_output_lengths);
     RUN_TEST(test_bip32_format_simple_invalid_parameters);
+    RUN_TEST(test_bip32_format_truncated_output_is_an_error);
+    RUN_TEST(test_bip32_format_every_shorter_buffer_fails);
+    RUN_TEST(test_bip32_format_without_output);
     return UNITY_END();
 }
