@@ -23,7 +23,7 @@ set(_SDK_FUZZ_SAN "${LEDGER_FUZZ_DEFAULT_SANITIZERS}")
 
 set(SDK_FUZZ_TARGETS
     fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_base64 fuzz_bech32 fuzz_bip32
-    fuzz_lists fuzz_nfc_ndef fuzz_qrcodegen fuzz_rlp fuzz_tlv_dynamic_descriptor
+    fuzz_lists fuzz_nfc_ndef fuzz_qrcodegen fuzz_rlp fuzz_uint256 fuzz_tlv_dynamic_descriptor
     fuzz_tlv_trusted_name fuzz_nbgl_page fuzz_address_book
     fuzz_address_book_crypto fuzz_gating)
 
@@ -168,6 +168,22 @@ absolution_add_fuzzer(
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_rlp.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/rlp
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_uint256
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/bigint/uint256.c
+        ${BOLOS_SDK}/libraries/data/bigint/uint128.c
+        ${BOLOS_SDK}/libraries/data/bigint/uint_limbs.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_uint256.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_uint256.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bigint
     LINK_LIBRARIES secure_sdk
 )
 

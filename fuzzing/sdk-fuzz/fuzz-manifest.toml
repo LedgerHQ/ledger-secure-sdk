@@ -163,6 +163,21 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_uint256"
+key_files = ["libraries/data/bigint/uint256.c", "libraries/data/bigint/uint128.c", "libraries/data/bigint/uint_limbs.c"]
+seeds = { ins = [0x01, 0x02, 0x03, 0x04, 0x05] }
+
+[targets.dictionary]
+tokens = [
+    { name = "u_zero",     value = "\\x00\\x00\\x00\\x00" },
+    { name = "u_one",      value = "\\x00\\x00\\x00\\x01" },
+    { name = "u_ones",     value = "\\xFF\\xFF\\xFF\\xFF" },
+    { name = "u_top_bit",  value = "\\x80\\x00\\x00\\x00" },
+    { name = "u_below_top", value = "\\x7F\\xFF\\xFF\\xFF" },
+    { name = "u_16_bits",  value = "\\x00\\x01\\x00\\x00" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bip32"
 key_files = ["lib_standard_app/bip32.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
