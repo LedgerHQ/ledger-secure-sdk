@@ -22,6 +22,7 @@ _ledger_sdk_component(lib_u2f_legacy lib_u2f_legacy)
 _ledger_sdk_component(lib_nbgl     lib_nbgl)
 _ledger_sdk_component(lib_ux_nbgl  lib_ux_nbgl)
 _ledger_sdk_component(lib_standard_app lib_standard_app)
+_ledger_sdk_component(libraries/data/bip32 lib_data_bip32)
 
 #######################################################################
 #                        Selected by the profile                      #
@@ -109,7 +110,7 @@ list(REMOVE_DUPLICATES _ledger_sdk_targets)
 #######################################################################
 if(NOT LEDGER_DEVICE_BUILD)
     set(_ledger_host_dirs
-        lib_alloc lib_ccid libraries/data/base64 libraries/data/bech32 libraries/data/rlp lib_cxng lib_lists lib_nfc lib_pki
+        lib_alloc lib_ccid libraries/data/base64 libraries/data/bip32 libraries/data/bech32 libraries/data/rlp lib_cxng lib_lists lib_nfc lib_pki
         lib_standard_app
         lib_stusb lib_stusb_impl lib_tlv lib_u2f libraries/data/bigint qrcode
         app_features/common app_features/transaction_check app_features/gating)

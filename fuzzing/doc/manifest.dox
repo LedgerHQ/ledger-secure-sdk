@@ -58,7 +58,7 @@ tokens = [
 
 [[targets]]
 fuzzer = "fuzz_bip32"
-key_files = ["lib_standard_app/bip32.c"]
+key_files = ["libraries/data/bip32/bip32.c"]
 seeds = { ins = [0x01] }
 @endverbatim
 

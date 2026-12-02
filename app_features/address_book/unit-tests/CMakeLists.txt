@@ -3,7 +3,7 @@ project(unit_tests_address_book LANGUAGES C)
 # LedgerUT and ledger_unit_tests_init() live in the root CMakeLists.txt.
 set(AB_SOURCES_COMMON
     ${LEDGER_SDK_ROOT}/lib_tlv/tlv_library.c
-    ${LEDGER_SDK_ROOT}/lib_standard_app/bip32.c
+    ${LEDGER_SDK_ROOT}/libraries/data/bip32/bip32.c
     ${LEDGER_SDK_ROOT}/lib_standard_app/buffer.c
     ${LEDGER_SDK_ROOT}/lib_standard_app/read.c
     ${LEDGER_SDK_ROOT}/lib_standard_app/write.c

@@ -41,7 +41,7 @@ ledger_unit_tests_add_test(
                     ${LEDGER_SDK_ROOT}/lib_standard_app/read.c
                     ${LEDGER_SDK_ROOT}/lib_standard_app/varint.c
                     ${LEDGER_SDK_ROOT}/lib_standard_app/write.c
-                    ${LEDGER_SDK_ROOT}/lib_standard_app/bip32.c
+                    ${LEDGER_SDK_ROOT}/libraries/data/bip32/bip32.c
     INCLUDE_DIRS    ${TLV_INCLUDE_DIRS}
     COMPILE_DEFS    ${TLV_COMPILE_DEFS}
     COMPILE_OPTIONS ${TLV_COMPILE_OPTIONS}

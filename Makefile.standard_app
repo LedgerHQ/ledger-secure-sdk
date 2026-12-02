@@ -335,7 +335,7 @@ ifneq ($(DISABLE_STANDARD_SEPROXYHAL), 1)
 endif
 
 ifneq ($(DISABLE_STANDARD_APP_FILES), 1)
-SDK_SOURCE_PATH += lib_standard_app
+SDK_SOURCE_PATH += lib_standard_app libraries/data/bip32
 endif
 
 ifneq ($(DISABLE_STANDARD_APP_SYNC_RAPDU), 1)

@@ -272,7 +272,7 @@ buffer_t b = buffer_create(my_array, sizeof(my_array));
 
 @section standard_app_bip32 BIP32 Path
 
-<b>Files:</b> `bip32.h`, `bip32.c`
+<b>Files:</b> `libraries/data/bip32/bip32.h`, `libraries/data/bip32/bip32.c` (still reachable as `lib_standard_app/bip32.h` and `.c`)
 
 Parsing, serialisation, and formatting of BIP32 derivation paths.
 
