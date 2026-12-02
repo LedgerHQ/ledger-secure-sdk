@@ -103,7 +103,7 @@ tokens = [
 
 [[targets]]
 fuzzer = "fuzz_rlp"
-key_files = ["libraries/data/rlp/rlp_utils.c"]
+key_files = ["libraries/data/rlp/rlp_utils.c", "libraries/data/rlp/rlp_item.c", "libraries/data/rlp/rlp_encoder.c"]
 seeds = { ins = [0x01, 0x02] }
 
 [targets.dictionary]

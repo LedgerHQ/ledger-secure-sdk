@@ -132,6 +132,8 @@ absolution_add_fuzzer(
     TARGETS
         ${SDK_FUZZ_MOCK_SOURCES}
         ${BOLOS_SDK}/libraries/data/rlp/rlp_utils.c
+        ${BOLOS_SDK}/libraries/data/rlp/rlp_item.c
+        ${BOLOS_SDK}/libraries/data/rlp/rlp_encoder.c
     HARNESS
         ${CMAKE_SOURCE_DIR}/harness/fuzz_rlp.c
     ENTRY fuzz_entry
