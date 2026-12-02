@@ -124,6 +124,25 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_bech32"
+key_files = ["libraries/data/bech32/segwit_addr.c"]
+seeds = { ins = [0x01, 0x02, 0x03, 0x04] }
+
+[targets.dictionary]
+tokens = [
+    { name = "bech32_sep",      value = "1" },
+    { name = "bech32_bc1q",     value = "bc1q" },
+    { name = "bech32_bc1p",     value = "bc1p" },
+    { name = "bech32_tb1q",     value = "tb1q" },
+    { name = "bech32_charset",  value = "qpzry9x8gf2tvdw0s3jn54khce6mua7l" },
+    { name = "bech32_empty",    value = "a12uel5l" },
+    { name = "bech32m_empty",   value = "a1lqfn3a" },
+    { name = "bech32_upper",    value = "A12UEL5L" },
+    { name = "segwit_v0_p2wpkh", value = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" },
+    { name = "segwit_v1_taproot", value = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bip32"
 key_files = ["lib_standard_app/bip32.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }

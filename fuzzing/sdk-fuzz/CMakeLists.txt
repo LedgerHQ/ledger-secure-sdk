@@ -22,7 +22,7 @@ ledger_fuzz_setup()
 set(_SDK_FUZZ_SAN "${LEDGER_FUZZ_DEFAULT_SANITIZERS}")
 
 set(SDK_FUZZ_TARGETS
-    fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_bip32
+    fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_bech32 fuzz_bip32
     fuzz_lists fuzz_nfc_ndef fuzz_qrcodegen fuzz_rlp fuzz_tlv_dynamic_descriptor
     fuzz_tlv_trusted_name fuzz_nbgl_page fuzz_address_book
     fuzz_address_book_crypto fuzz_gating)
@@ -111,6 +111,20 @@ absolution_add_fuzzer(
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_base58.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_bech32
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/bech32/segwit_addr.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_bech32.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bech32.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bech32
     LINK_LIBRARIES secure_sdk
 )
 
