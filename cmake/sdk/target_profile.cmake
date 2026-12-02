@@ -64,6 +64,7 @@ endif()
 
 option(DEBUG "Debug build: -Og -g3 and PRINTF over the debug channel" OFF)
 option(DEBUG_OVER_USB "PRINTF over USB CDC" OFF)
+option(DEBUG_SEMIHOSTED "PRINTF through ARM semihosting (Speculos only)" OFF)
 option(DISABLE_DEBUG_LEDGER_ASSERT "No assert display in debug builds" OFF)
 option(DISABLE_DEBUG_THROW "No THROW tracing in debug builds" OFF)
 option(DEBUG_OS_STACK_CONSUMPTION "Track the stack consumption of the OS" OFF)
@@ -75,6 +76,10 @@ option(DISABLE_STANDARD_SNPRINTF "Use newlib's snprintf instead of the SDK one" 
 option(DISABLE_STANDARD_SEPROXYHAL "Drop OS_IO_SEPROXYHAL" OFF)
 option(DISABLE_STANDARD_APP_SYNC_RAPDU "Drop STANDARD_APP_SYNC_RAPDU" OFF)
 option(DISABLE_OS_IO_STACK_USE "Drop USE_OS_IO_STACK" OFF)
+
+if(DEBUG_SEMIHOSTED AND DEBUG_OVER_USB)
+    message(FATAL_ERROR "Can't set both DEBUG_SEMIHOSTED & DEBUG_OVER_USB")
+endif()
 
 if(DEBUG_OVER_USB)
     if(DEBUG)
@@ -376,7 +381,11 @@ if(DEBUG_OVER_USB)
     target_compile_definitions(ledger_target_profile INTERFACE HAVE_PRINTF_CDC HAVE_CDCUSB)
 endif()
 
-if(DEBUG OR DEBUG_OVER_USB)
+if(DEBUG_SEMIHOSTED)
+    target_compile_definitions(ledger_target_profile INTERFACE HAVE_SEMIHOSTED_PRINTF)
+endif()
+
+if(DEBUG OR DEBUG_OVER_USB OR DEBUG_SEMIHOSTED)
     target_compile_definitions(ledger_target_profile INTERFACE HAVE_PRINTF PRINTF=mcu_usb_printf)
     if(NOT DISABLE_DEBUG_LEDGER_ASSERT)
         target_compile_definitions(ledger_target_profile INTERFACE

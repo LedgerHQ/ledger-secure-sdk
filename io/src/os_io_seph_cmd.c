@@ -15,6 +15,7 @@
  *****************************************************************************/
 
 /* Includes ------------------------------------------------------------------*/
+#include <string.h>
 #include "os.h"
 #include "os_io.h"
 #include "os_io_seph_cmd.h"
@@ -200,14 +201,44 @@ int os_io_seph_cmd_set_ship_mode(void)
 #endif  // HAVE_SHIP_MODE
 
 #ifdef HAVE_PRINTF
-#ifdef HAVE_PRINTF_CDC
+#if defined(HAVE_SEMIHOSTED_PRINTF) && defined(HAVE_PRINTF_CDC)
+#error "HAVE_SEMIHOSTED_PRINTF and HAVE_PRINTF_CDC are mutually exclusive"
+#endif
+#ifdef HAVE_SEMIHOSTED_PRINTF
+#define SEMIHOSTED_CHUNK_SIZE 64
+#define SEMIHOSTED_SYS_WRITE0 0x04
+
+// SYS_WRITE0: print a NUL-terminated string on the host console (handled by Speculos only).
+static void semihosted_write0(const char *str)
+{
+    register uint32_t    op __asm__("r0")  = SEMIHOSTED_SYS_WRITE0;
+    register const char *arg __asm__("r1") = str;
+
+    __asm__ volatile("svc 0xab" : "+r"(op) : "r"(arg) : "memory");
+}
+
+void os_io_seph_cmd_printf(const char *str, uint16_t charcount)
+{
+    char chunk[SEMIHOSTED_CHUNK_SIZE + 1];
+
+    while (charcount > 0) {
+        uint16_t n = (charcount > SEMIHOSTED_CHUNK_SIZE) ? SEMIHOSTED_CHUNK_SIZE : charcount;
+
+        memcpy(chunk, str, n);
+        chunk[n] = '\0';
+        semihosted_write0(chunk);
+        str += n;
+        charcount -= n;
+    }
+}
+#elif defined(HAVE_PRINTF_CDC)
 void os_io_seph_cmd_printf(const char *str, uint16_t charcount)
 {
     if (charcount) {
         os_io_tx_cmd(OS_IO_PACKET_TYPE_USB_CDC_RAW, (const uint8_t *) str, charcount, NULL);
     }
 }
-#else   // ! HAVE_PRINTF_CDC
+#else   // ! HAVE_PRINTF_CDC && ! HAVE_SEMIHOSTED_PRINTF
 void os_io_seph_cmd_printf(const char *str, uint16_t charcount)
 {
     if (charcount) {
@@ -219,7 +250,7 @@ void os_io_seph_cmd_printf(const char *str, uint16_t charcount)
         os_io_tx_cmd(OS_IO_PACKET_TYPE_SEPH, (const uint8_t *) str, charcount, NULL);
     }
 }
-#endif  // ! HAVE_PRINTF_CDC
+#endif  // ! HAVE_PRINTF_CDC && ! HAVE_SEMIHOSTED_PRINTF
 #endif  // HAVE_PRINTF
 
 #ifdef HAVE_SE_TOUCH
