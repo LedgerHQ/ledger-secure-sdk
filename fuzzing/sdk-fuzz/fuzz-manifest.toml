@@ -192,6 +192,20 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_bip44"
+key_files = ["libraries/data/bip44/bip44_standard.c"]
+seeds = { ins = [0x01] }
+
+[targets.dictionary]
+tokens = [
+    { name = "bip44_coin_flag",   value = "\\x03" },
+    { name = "bip44_no_purposes", value = "\\x00" },
+    { name = "bip44_all_purposes", value = "\\xFF" },
+    { name = "bip44_account_max", value = "\\x64" },
+    { name = "bip44_index_largest", value = "\\xFF\\xFE" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bip32"
 key_files = ["libraries/data/bip32/bip32.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
