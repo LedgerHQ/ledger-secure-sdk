@@ -3,7 +3,6 @@
 #include "mocks.h"
 #include "parser.h"
 
-#include <assert.h>
 #include <string.h>
 
 #define IO_APDU_BUFFER_SIZE (5 + 255)
@@ -32,11 +31,11 @@ void fuzz_app_dispatch(void *cmd)
 
     if (apdu_parser(&parsed, apdu_message, fuzz_tail_len)) {
         if (parsed.lc == 0) {
-            assert(parsed.data == NULL);
+            FUZZ_CHECK(parsed.data == NULL);
         }
         else {
-            assert(parsed.data == apdu_message + 5);
-            assert(fuzz_tail_len >= 5 + (size_t) parsed.lc);
+            FUZZ_CHECK(parsed.data == apdu_message + 5);
+            FUZZ_CHECK(fuzz_tail_len >= 5 + (size_t) parsed.lc);
         }
     }
 }

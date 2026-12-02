@@ -23,6 +23,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
 #include <setjmp.h>
 #include "fuzz_defs.h"
 /* Optional: an app includes its own mocks.h only if it genuinely has
@@ -32,6 +33,17 @@
 #include "mocks.h"
 #endif
 #include "parser.h"
+
+/**
+ * @brief Harness invariant check, reported as a crash when @p cond is false.
+ *        Unlike assert(), it stays active although the fuzz build defines NDEBUG.
+ */
+#define FUZZ_CHECK(cond) \
+    do {                 \
+        if (!(cond)) {   \
+            abort();     \
+        }                \
+    } while (0)
 
 extern const fuzz_command_spec_t fuzz_commands[];  ///< App command table.
 extern const size_t              fuzz_n_commands;  ///< Number of entries in @ref fuzz_commands.
