@@ -354,7 +354,7 @@ Human-readable string formatting for display on device screens.
 
 @subsection standard_app_encoding_base58 Base58
 
-<b>Files:</b> `base58.h`, `base58.c`
+<b>Files:</b> `libraries/data/base58/base58.h`, `libraries/data/base58/base58.c` (still reachable as `lib_standard_app/base58.h` and `.c`)
 
 Bitcoin Base58 alphabet encode/decode.
 

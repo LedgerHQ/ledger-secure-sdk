@@ -48,7 +48,7 @@ exclude_regexes = [          # drop framework/harness files from the report
 
 [[targets]]
 fuzzer = "fuzz_base58"
-key_files = ["lib_standard_app/base58.c"]
+key_files = ["libraries/data/base58/base58.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
 
 [targets.dictionary]
