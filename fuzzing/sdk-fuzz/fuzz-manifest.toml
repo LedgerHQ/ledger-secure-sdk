@@ -178,6 +178,20 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_bip32_path"
+key_files = ["libraries/data/bip32/bip32_path_pattern.c"]
+seeds = { ins = [0x01] }
+
+[targets.dictionary]
+tokens = [
+    { name = "path_two_levels",  value = "\\x02\\x00" },
+    { name = "path_any_extra",   value = "\\xFF" },
+    { name = "kind_hardened",    value = "\\x01" },
+    { name = "kind_either",      value = "\\x02" },
+    { name = "index_largest",    value = "\\xFF\\xFE" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bip32"
 key_files = ["libraries/data/bip32/bip32.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
