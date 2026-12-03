@@ -54,6 +54,13 @@ with `HAVE_MEMORY_PROFILING=1` and pipe output:
 pytest --device nanosp -s -k test_name 2>&1 | ./tools/valground.py
 ```
 
+Progress `[i/total]` is relative to the current group when reading from a pipe. Redirect a
+saved combined log to report progress across all its groups:
+
+```bash
+./tools/valground.py < pytest-logs.log
+```
+
 Options: `--quiet` / `-q` (minimal output), `--colors` / `-c` (requires `colorama`).
 
 Detects leaks, double-free, free-without-malloc, and persistent allocations across
