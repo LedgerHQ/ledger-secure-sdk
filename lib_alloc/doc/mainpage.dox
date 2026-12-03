@@ -100,8 +100,11 @@ This is typically done by running Application tests with pytest and piping the o
 # Run tests and pipe output to valground.py
 pytest --device nanosp -s -k test_name 2>&1 | ./tools/valground.py
 
-# Quiet mode (only errors and summary)
-pytest --device nanosp -s 2>&1 | ./tools/valground.py
+# Quiet mode; progress is relative to the current split group when reading from a pipe
+pytest --device nanosp -s 2>&1 | ./tools/valground.py --quiet
+
+# Saved log, such as the combined log of a split run: the test count covers all its groups
+./tools/valground.py < pytest-logs.log
 @endcode
 
 The tool detects:
