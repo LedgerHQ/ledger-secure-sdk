@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # Compile the app with MEMORY_PROFILING=1 and feed the speculos output to this script :
 # pytest --device nanosp -s -k my_special_test 2>&1 | ./valground.py
+# A saved log, even from a split run, is read with a redirection to get its total test count:
+# ./valground.py < pytest-logs.log
 
+import re
 import sys
 from argparse import ArgumentParser, Namespace, ArgumentDefaultsHelpFormatter, RawDescriptionHelpFormatter
-from typing import Optional
+from typing import Optional, TextIO
 
 
 # ===============================================================================
@@ -50,14 +53,13 @@ class Memory:
     addr: int
     size: int
     test_name: str
+    test_id: int
     free_errors: list[str]
 
-    # Shared across instances: name of the last test whose summary printed its header. A test can
-    # span several Memory segments (each in-test heap reset starts a new one); keying on this lets
-    # the name be printed only once, on the test's first segment.
-    printed_test_name: Optional[str] = None
+    # A test can span several heap resets; its header is printed only once.
+    printed_test_id: Optional[int] = None
 
-    def __init__(self, addr: int, size: int, test_name: str) -> None:
+    def __init__(self, addr: int, size: int, test_name: str, test_id: int) -> None:
         self.allocs = {}
         self.persists = {}
         self.allocd_overtime = 0
@@ -67,6 +69,7 @@ class Memory:
         self.addr = addr
         self.size = size
         self.test_name = test_name
+        self.test_id = test_id
         self.free_errors = []
 
     def alloc(self, ptr: int, size: int, code_loc: str, persist: bool) -> None:
@@ -91,10 +94,9 @@ class Memory:
             del self.persists[ptr]
 
     def summary(self, quiet: bool = False, reclaimed_by_reset: bool = False) -> bool:
-        # Print the test name on its first summary only (see printed_test_name above): this keeps
-        # the name attached to that test's first content-bearing segment rather than landing on a
-        # trailing empty segment left by a post-test heap reset.
-        show_name = bool(self.test_name and self.test_name != Memory.printed_test_name)
+        # Print the test name on its first segment only, not on a trailing empty one left by a
+        # post-test heap reset.
+        show_name = bool(self.test_name and self.test_id != Memory.printed_test_id)
 
         # Leading blank line is a separator before the report. In quiet mode a segment with nothing
         # to show (no name, no free error, no leak) prints nothing at all, so skip the separator
@@ -104,7 +106,7 @@ class Memory:
 
         if show_name:
             print(f"{COLORS['fg_blue']}{COLORS['bg_white']}{self.test_name}{COLORS['all_reset']}")
-            Memory.printed_test_name = self.test_name
+            Memory.printed_test_id = self.test_id
 
         if len(self.free_errors) == 0:
             if not quiet:
@@ -207,12 +209,52 @@ def init_parser() -> Namespace:
     """Initialize the argument parser for command line arguments"""
     epilog = "Compile the app with MEMORY_PROFILING=1 and feed the speculos output to this script.\n"
     epilog += "Example usage: pytest --device nanosp -s -k my_special_test 2>&1 | ./valground.py"
+    epilog += "\nSaved log (total of split runs): ./valground.py < pytest-logs.log"
+    epilog += "\nWith a pipe, progress is relative to each split group."
     parser = ArgumentParser(description="Analyze memory allocations to determine leaks.",
                             formatter_class=CustomFormatter,
                             epilog=epilog)
     parser.add_argument("--quiet", "-q", action='store_true', help="Quiet logs to minimum.")
     parser.add_argument("--colors", "-c", action='store_true', help="Enable colored output.")
     return parser.parse_args()
+
+
+# A pytest node ID whose test name starts with "test"; the short summary prefixes it with an outcome.
+TEST_LINE_RE = re.compile(
+    r"^(?!(?:PASSED|FAILED|ERROR|SKIPPED|XFAIL(?:ED)?|XPASS(?:ED)?) )"
+    r"(?=\S)[^:\r\n]+?\.py::(?:[^\s:\[]+::)*test[^\s:\[]*(?:\[.*?\])?(?=\s|$)"
+)
+COLLECTED_RE = re.compile(
+    r"^(?:collecting \.\.\. )?collected (\d+) items?"
+    r"(?: / \d+ errors?)?"
+    r"(?: / \d+ deselected)?"
+    r"(?: / \d+ skipped)?"
+    r"(?: / (\d+) selected)?$"
+)
+
+
+def selected_tests(line: str) -> Optional[int]:
+    match = COLLECTED_RE.fullmatch(line)
+    if match is None:
+        return None
+    return int(match.group(2) or match.group(1))
+
+
+def count_selected_tests(stream: TextIO) -> Optional[int]:
+    """Total of tests selected by every pytest run of a seekable input, None otherwise.
+
+    A split run logs one collection summary per group: the total is their sum.
+    """
+    if not stream.seekable():
+        return None
+    start = stream.tell()
+    total = None
+    for line in stream:
+        count = selected_tests(line.rstrip())
+        if count is not None:
+            total = (total or 0) + count
+    stream.seek(start)
+    return total
 
 
 # ===============================================================================
@@ -234,19 +276,24 @@ def main() -> None:
     ret_code = 0
     testnb = 0
     test_name = ""
+    total = count_selected_tests(sys.stdin)
+    group_start = 0
+    nb_tests = total
     for line in sys.stdin:
         line = line.rstrip()
 
-        # Only print lines that look like pytest test names
-        if line.startswith("collecting"):
-            line = line.replace("collecting ... ", "")
-        if line.startswith("collected"):
-            print(line)
-            nb_tests = int(line.split(" ")[-2])
+        count = selected_tests(line)
+        if count is not None:
+            print(line.removeprefix("collecting ... "))
+            if total is None:
+                group_start = testnb
+                nb_tests = count
             continue
-        if "test_" in line and "::" in line and "[" in line:
+        test = TEST_LINE_RE.match(line)
+        if test is not None:
             testnb += 1
-            test_name = f"[{testnb}/{nb_tests}] - {line.split(' ')[0]}"
+            denominator = nb_tests if nb_tests is not None else "?"
+            test_name = f"[{testnb - group_start}/{denominator}] - {test.group()}"
             continue
 
         scheme = "seproxyhal: printf: "
@@ -261,15 +308,15 @@ def main() -> None:
                 if words[0] == "init":
                     # An "init" resets the app heap. If it happens within the current test, the
                     # previous segment's still-live allocations were reclaimed in bulk by that
-                    # reset -> warning only. If a new test has started (test_name changed since
-                    # this Memory was created), the previous test's allocations were never cleaned
+                    # reset -> warning only. If a new test has started since this Memory was
+                    # created, the previous test's allocations were never cleaned
                     # up by that test and only survive thanks to this new test's reset -> genuine
                     # leak, fail.
                     if mem is not None:
-                        reclaimed_by_reset = mem.test_name == test_name
+                        reclaimed_by_reset = mem.test_id == testnb
                         if mem.summary(args.quiet, reclaimed_by_reset) is False:
                             ret_code = 1
-                    mem = Memory(int(words[1], base=0), int(words[2], base=0), test_name)
+                    mem = Memory(int(words[1], base=0), int(words[2], base=0), test_name, testnb)
                 elif words[0] in ("alloc", "persist"):
                     addr = int(words[2], base=0)
                     # A failed allocation (out of memory) may be logged with address 0x0; it is not
