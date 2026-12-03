@@ -95,3 +95,7 @@ G_io_seph_buffer_size
 # spurious crash the moment any of those paths is driven.
 usbd_bos_descriptor
 usbd_desc_product_str
+
+# Gating: pointer to the app warning holding the prelude, set by gating_set_prelude()
+# and dereferenced by gating_clear().
+s_prelude_warning@gating.c

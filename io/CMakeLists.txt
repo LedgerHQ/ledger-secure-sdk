@@ -18,6 +18,14 @@ if(ENABLE_ADDRESS_BOOK)
     target_link_libraries(${PROJECT_NAME} PRIVATE address_book)
 endif()
 
+if(LEDGER_FEATURE_TX_CHECK)
+    target_link_libraries(${PROJECT_NAME} PRIVATE transaction_check)
+endif()
+
+if(ENABLE_GATING)
+    target_link_libraries(${PROJECT_NAME} PRIVATE gating)
+endif()
+
 if(LEDGER_FEATURE_BLE AND LEDGER_DEVICE_BUILD)
     target_link_libraries(${PROJECT_NAME} PUBLIC lib_blewbxx)
 endif()

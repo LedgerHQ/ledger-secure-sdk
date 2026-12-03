@@ -41,6 +41,9 @@
 #if defined(HAVE_TX_CHECK)
 #include "transaction_check.h"
 #endif
+#if defined(HAVE_GATING)
+#include "gating.h"
+#endif
 
 /* Private enumerations ------------------------------------------------------*/
 
@@ -364,6 +367,23 @@ bolos_err_t os_io_handle_default_apdu(uint8_t                  *buffer_in,
                 break;
             }
 #endif  // HAVE_TX_CHECK_APDU
+
+#if defined(HAVE_GATING_APDU)
+            case DEFAULT_APDU_INS_GATING:
+                // Same bounds discipline as LOAD_CERTIFICATE above.
+                if (buffer_in_length <= APDU_OFF_LC
+                    || buffer_in_length
+                           < (size_t) APDU_OFF_DATA + (size_t) buffer_in[APDU_OFF_LC]) {
+                    err = SWO_INCORRECT_P3_LENGTH;
+                    goto end;
+                }
+                *buffer_out_length = 0;
+                err                = gating_handle_apdu(&buffer_in[APDU_OFF_DATA],
+                                         buffer_in[APDU_OFF_LC],
+                                         buffer_in[APDU_OFF_P1],
+                                         buffer_in[APDU_OFF_P2]);
+                break;
+#endif  // HAVE_GATING_APDU
 
             default:
                 err = SWO_INVALID_CLA;

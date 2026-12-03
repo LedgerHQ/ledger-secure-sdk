@@ -11,6 +11,11 @@ The @subpage address_book_mainpage page contains all information necessary to us
 which allows a Ledger device to securely associate human-readable names with blockchain identifiers
 or Ledger-managed accounts.
 
+@section gating_presentation Gating
+
+The @subpage gating_mainpage page contains all information necessary to use the Gating feature, which
+displays a safer signing path before a blind signing review.
+
 @section ble_presentation BlueTooth Low-Energy Interface
 
 This section contains the interfaces necessary to interact with the BLE stack.

@@ -331,3 +331,26 @@ tokens = [
     { name = "str_addr",     value = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh" },
     { name = "str_long",     value = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
 ]
+
+[[targets]]
+fuzzer = "fuzz_gating"
+key_files = [
+    "app_features/gating/src/gating.c",
+    "app_features/common/src/apdu_chunks.c",
+]
+seeds = { cla = 0x00, ins = [0x00] }
+
+[targets.dictionary]
+tokens = [
+    { name = "tag_struct_type",  value = "\\x01" },
+    { name = "tag_version",      value = "\\x02" },
+    { name = "tag_der_sig",      value = "\\x15" },
+    { name = "tag_address",      value = "\\x22" },
+    { name = "tag_chain_id",     value = "\\x23" },
+    { name = "tag_selector",     value = "\\x40" },
+    { name = "tag_intro_msg",    value = "\\x81\\x82" },
+    { name = "tag_tiny_url",     value = "\\x81\\x83" },
+    { name = "tag_tx_type",      value = "\\x81\\x84" },
+    { name = "type_gated",       value = "\\x01\\x01\\x0d" },
+    { name = "struct_v1",        value = "\\x02\\x01\\x01" },
+]

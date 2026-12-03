@@ -25,7 +25,7 @@ set(SDK_FUZZ_TARGETS
     fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_bip32
     fuzz_lists fuzz_nfc_ndef fuzz_qrcodegen fuzz_tlv_dynamic_descriptor
     fuzz_tlv_trusted_name fuzz_nbgl_page fuzz_address_book
-    fuzz_address_book_crypto)
+    fuzz_address_book_crypto fuzz_gating)
 
 # Per-target invariants are .gitignored and regenerated each build; bootstrap missing ones to `.{}` so Absolution can refine them on first configure.
 foreach(_fuzzer ${SDK_FUZZ_TARGETS})
@@ -262,10 +262,39 @@ absolution_add_fuzzer(
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${CMAKE_SOURCE_DIR}/harness/
         ${BOLOS_SDK}/app_features/address_book/include/
+        ${BOLOS_SDK}/app_features/common/include/
     COMPILE_DEFINITIONS
         APPNAME="Fuzzing"
         HAVE_ADDRESS_BOOK
         HAVE_ADDRESS_BOOK_LEDGER_ACCOUNT
+    LINK_LIBRARIES secure_sdk
+)
+
+set(GATING_SOURCES
+    ${BOLOS_SDK}/app_features/gating/src/gating.c
+    ${BOLOS_SDK}/app_features/common/src/apdu_chunks.c
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_gating
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${TLV_EXTRA_SOURCES}
+        ${GATING_SOURCES}
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_gating.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_gating.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES
+        ${SDK_FUZZ_INCLUDE_DIRS}
+        ${CMAKE_SOURCE_DIR}/harness/
+        ${BOLOS_SDK}/app_features/gating/include/
+        ${BOLOS_SDK}/app_features/common/include/
+    COMPILE_DEFINITIONS
+        APPNAME="Fuzzing"
+        HAVE_GATING
+        HAVE_GATING_APDU
     LINK_LIBRARIES secure_sdk
 )
 
