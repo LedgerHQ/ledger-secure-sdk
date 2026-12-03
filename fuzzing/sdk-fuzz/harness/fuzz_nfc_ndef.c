@@ -3,7 +3,6 @@
 #include "mocks.h"
 #include "parser.h"
 
-#include <assert.h>
 #include <stdint.h>
 #include <string.h>
 #include "nfc_ndef.h"
@@ -36,8 +35,8 @@ void fuzz_app_dispatch(void *cmd)
          * validating it, so any byte value is a legitimate success result.  Only
          * apply the string-length postconditions for the two recognised types. */
         if (parsed.ndef_type == NFC_NDEF_TYPE_TEXT || parsed.ndef_type == NFC_NDEF_TYPE_URI) {
-            assert(strnlen(parsed.text, sizeof(parsed.text)) < sizeof(parsed.text));
-            assert(strnlen(parsed.info, sizeof(parsed.info)) < sizeof(parsed.info));
+            FUZZ_CHECK(strnlen(parsed.text, sizeof(parsed.text)) < sizeof(parsed.text));
+            FUZZ_CHECK(strnlen(parsed.info, sizeof(parsed.info)) < sizeof(parsed.info));
         }
     }
 

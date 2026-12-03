@@ -37,7 +37,7 @@ cx_err_t MLKEM_INDCPA_keypair_derand(uint8_t                  *pk,
                                      size_t                    pk_len,
                                      uint8_t                  *sk,
                                      size_t                    sk_len,
-                                     const uint8_t            *coins,
+                                     const uint8_t             coins[2 * MLKEM_SYMBYTES],
                                      const MLKEM_param_info_t *p);
 
 cx_err_t MLKEM_INDCPA_enc(uint8_t                  *c,
@@ -46,7 +46,7 @@ cx_err_t MLKEM_INDCPA_enc(uint8_t                  *c,
                           size_t                    m_len,
                           const uint8_t            *pk,
                           size_t                    pk_len,
-                          const uint8_t             coins[2 * MLKEM_SYMBYTES],
+                          const uint8_t             coins[MLKEM_SYMBYTES],
                           const MLKEM_param_info_t *p);
 
 cx_err_t MLKEM_INDCPA_dec(uint8_t                  *m,

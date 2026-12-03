@@ -3,7 +3,6 @@
 #include "mocks.h"
 #include "parser.h"
 
-#include <assert.h>
 #include <string.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -85,7 +84,7 @@ static void exec_buffer_allocate(size_t index, size_t len)
     }
     if (buffer && len > 0) {
         for (size_t i = 0; i < len; i++) {
-            assert(((uint8_t *) buffer)[i] == 0);
+            FUZZ_CHECK(((uint8_t *) buffer)[i] == 0);
         }
         memset(buffer, len & 0xff, len);
         insert_alloc(buffer, len, 1);
@@ -105,7 +104,7 @@ static void exec_strdup(const uint8_t *data, size_t len)
     if (!dup) {
         return;
     }
-    assert(strcmp(dup, str) == 0);
+    FUZZ_CHECK(strcmp(dup, str) == 0);
     insert_alloc((void *) dup, strlen(dup) + 1, 2);
 }
 
@@ -117,13 +116,13 @@ static void exec_free(size_t index)
     }
     if (e->type == 0) {
         for (size_t i = 0; i < e->len; i++) {
-            assert(((uint8_t *) e->ptr)[i] == (e->len & 0xff));
+            FUZZ_CHECK(((uint8_t *) e->ptr)[i] == (e->len & 0xff));
         }
     }
     void *saved = e->ptr;
     if (e->type == 1) {
         APP_MEM_FREE_AND_NULL(&e->ptr);
-        assert(e->ptr == NULL);
+        FUZZ_CHECK(e->ptr == NULL);
     }
     else {
         APP_MEM_FREE(e->ptr);

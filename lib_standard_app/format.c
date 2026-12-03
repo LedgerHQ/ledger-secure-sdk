@@ -116,7 +116,7 @@ bool format_fpu64(char *dst, size_t dst_len, const uint64_t value, uint8_t decim
 
     if (digits <= decimals) {
         // "0." + (decimals - digits) leading zeros + digits + '\0'
-        if (dst_len <= 2 + decimals) {
+        if (dst_len <= (size_t) 2 + decimals) {
             return false;
         }
         *dst++ = '0';

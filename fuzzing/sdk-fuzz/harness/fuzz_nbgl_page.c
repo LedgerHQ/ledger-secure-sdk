@@ -19,7 +19,6 @@
 #include "mocks.h"
 #include "parser.h"
 
-#include <assert.h>
 #include <stdint.h>
 #include <string.h>
 
