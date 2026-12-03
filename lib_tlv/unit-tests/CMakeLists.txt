@@ -31,7 +31,7 @@ ledger_unit_tests_add_test(
     SOURCES         ${TLV_COMMON_SOURCES}
     INCLUDE_DIRS    ${TLV_INCLUDE_DIRS}
     COMPILE_DEFS    ${TLV_COMPILE_DEFS}
-    COMPILE_OPTIONS ${TLV_COMPILE_OPTIONS} -Wno-pedantic
+    COMPILE_OPTIONS ${TLV_COMPILE_OPTIONS}
 )
 
 ledger_unit_tests_add_test(
@@ -44,7 +44,7 @@ ledger_unit_tests_add_test(
                     ${LEDGER_SDK_ROOT}/lib_standard_app/bip32.c
     INCLUDE_DIRS    ${TLV_INCLUDE_DIRS}
     COMPILE_DEFS    ${TLV_COMPILE_DEFS}
-    COMPILE_OPTIONS ${TLV_COMPILE_OPTIONS} -Wno-pedantic
+    COMPILE_OPTIONS ${TLV_COMPILE_OPTIONS}
 )
 
 # dynamic_descriptor uses cx_sha256_init (inline → cx_sha256_init_no_throw),

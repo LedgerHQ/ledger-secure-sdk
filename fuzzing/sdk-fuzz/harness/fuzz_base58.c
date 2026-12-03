@@ -4,7 +4,6 @@
 #include "parser.h"
 
 #include <string.h>
-#include <assert.h>
 #include "base58.h"
 
 #include "fuzz_harness.h"
@@ -51,8 +50,8 @@ void fuzz_app_dispatch(void *cmd)
             uint8_t decoded[200];
             int     dec_len = base58_decode(encoded, (size_t) enc_len, decoded, sizeof(decoded));
             if (dec_len > 0) {
-                assert((size_t) dec_len == payload_len);
-                assert(memcmp(decoded, payload, payload_len) == 0);
+                FUZZ_CHECK((size_t) dec_len == payload_len);
+                FUZZ_CHECK(memcmp(decoded, payload, payload_len) == 0);
             }
             break;
         }

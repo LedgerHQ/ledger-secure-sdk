@@ -357,7 +357,7 @@ extern bolos_ux_params_t G_ux_params;
                 = &G_ux.stack[0].element_arrays[0].element_array[G_ux.stack[0].element_index];    \
             if (!G_ux.stack[0].screen_before_element_display_callback                             \
                 || (element = G_ux.stack[0].screen_before_element_display_callback(element))) {   \
-                if ((unsigned int) element                                                        \
+                if ((uintptr_t) element                                                           \
                     == 1) { /*backward compat with coding to avoid smashing everything*/          \
                     element = &G_ux.stack[0]                                                      \
                                    .element_arrays[0]                                             \

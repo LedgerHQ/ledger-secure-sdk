@@ -3,7 +3,6 @@
 #include "mocks.h"
 #include "parser.h"
 
-#include <assert.h>
 #include <string.h>
 #include <stdint.h>
 #include <stdlib.h>

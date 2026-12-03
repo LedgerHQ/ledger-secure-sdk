@@ -62,10 +62,7 @@ macro(ledger_unit_tests_init)
         set(CMAKE_BUILD_TYPE "Debug")
     endif()
 
-    # specify C standard
-    set(CMAKE_C_STANDARD 11)
-    set(CMAKE_C_STANDARD_REQUIRED True)
-    set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -Wall -pedantic -g -O0 --coverage")
+    set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -Wall -g -O0 --coverage")
 
     # coverage flags for linking (for gcov)
     set(GCC_COVERAGE_LINK_FLAGS "--coverage -lgcov")
