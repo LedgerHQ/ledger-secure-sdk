@@ -1,7 +1,7 @@
 # Locates the Absolution code generator for LedgerHarness.cmake.
 
 # Pinned Absolution release fetched when no local install is provided. Overridable with -D.
-set(LEDGER_FUZZ_ABSOLUTION_VERSION "v1.2.0"
+set(LEDGER_FUZZ_ABSOLUTION_VERSION "v2.0.0"
     CACHE STRING "Absolution release tag to fetch")
 
 # Fetches the pinned Absolution release by default; set LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR (var or env) to a local install to skip the download.
@@ -25,9 +25,8 @@ function(_ledger_harness_resolve_absolution)
     # Content-pinned, not just tag-pinned: a GitHub release asset can be replaced
     # under an existing tag, so without a hash two configures of the same source
     # tree can silently get different code generators. Update both together.
-    # TODO(v1.2.0 release): replace with the sha256 of the release asset.
     set(_absolution_url_hash
-        SHA256=0000000000000000000000000000000000000000000000000000000000000000)
+        SHA256=ab609fb43bf5d248c16a031025fbfe2023f3729aefdcddf5975fc285ee18f567)
     FetchContent_Declare(absolution
       URL https://github.com/Ledger-Donjon/absolution/releases/download/${LEDGER_FUZZ_ABSOLUTION_VERSION}/release-ubuntu-latest-ReleaseFast.zip
       URL_HASH ${_absolution_url_hash}
