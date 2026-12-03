@@ -87,6 +87,29 @@ ifeq ($(ENABLE_ADDRESS_BOOK), 1)
 endif
 
 #####################################################################
+#                               GATING                              #
+#####################################################################
+ifeq ($(ENABLE_GATING), 1)
+    # The prelude is an NBGL screen
+    ifeq ($(TARGET_NAME),$(filter $(TARGET_NAME),TARGET_NANOX TARGET_NANOS2))
+        ifneq ($(ENABLE_NBGL_FOR_NANO_DEVICES), 1)
+            $(error ENABLE_GATING requires ENABLE_NBGL_FOR_NANO_DEVICES = 1 on Nano devices)
+        endif
+    endif
+    # Gating descriptors are TLV payloads signed with a PKI certificate
+    ENABLE_TLV_LIBRARY = 1
+    ENABLE_PKI_LIBRARY = 1
+    # The prelude shows the URL as a QR code on wallet-size screens
+    ENABLE_NBGL_QRCODE = 1
+    DEFINES += HAVE_GATING
+    SDK_SOURCE_PATH += app_features/gating
+    # Generic APDU (CLA 0xB0, INS 0x12), unless the app only receives descriptors on its own APDU
+    ifneq ($(ENABLE_GATING_APDU), 0)
+        DEFINES += HAVE_GATING_APDU
+    endif
+endif
+
+#####################################################################
 #                         TRANSACTION CHECK                         #
 #####################################################################
 ifeq ($(ENABLE_TX_CHECK), 1)
@@ -109,7 +132,7 @@ endif
 #####################################################################
 #                        APP FEATURES COMMON                        #
 #####################################################################
-ifneq (,$(filter HAVE_ADDRESS_BOOK HAVE_TX_CHECK,$(DEFINES)))
+ifneq (,$(filter HAVE_ADDRESS_BOOK HAVE_TX_CHECK HAVE_GATING,$(DEFINES)))
     SDK_SOURCE_PATH += app_features/common
 endif
 

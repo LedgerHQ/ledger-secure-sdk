@@ -36,6 +36,7 @@ typedef enum {
 #define DEFAULT_APDU_INS_INFO_AND_SETTINGS (0x0A)
 #define DEFAULT_APDU_INS_ADDRESS_BOOK      (0x10)
 #define DEFAULT_APDU_INS_TRANSACTION_CHECK (0x11)
+#define DEFAULT_APDU_INS_GATING            (0x12)
 #define DEFAULT_APDU_INS_STACK_CONSUMPTION (0x57)
 #define DEFAULT_APDU_INS_APP_EXIT          (0xA7)
 
@@ -46,6 +47,7 @@ typedef enum {
      : x == DEFAULT_APDU_INS_INFO_AND_SETTINGS ? "INFO_AND_SETTINGS" \
      : x == DEFAULT_APDU_INS_ADDRESS_BOOK      ? "ADDRESS_BOOK"      \
      : x == DEFAULT_APDU_INS_TRANSACTION_CHECK ? "TRANSACTION_CHECK" \
+     : x == DEFAULT_APDU_INS_GATING            ? "GATING"            \
      : x == DEFAULT_APDU_INS_STACK_CONSUMPTION ? "STACK_CONSUMPTION" \
      : x == DEFAULT_APDU_INS_APP_EXIT          ? "APP_EXIT"          \
                                                : "UNKNOWN")

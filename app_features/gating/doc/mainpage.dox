@@ -1,0 +1,134 @@
+/** @page gating_mainpage Gating API
+
+@section gating_intro Introduction
+
+A Gating descriptor tells the device that a safer signing path exists for the transaction about
+to be blind signed. When the descriptor matches the transaction, a prelude page is displayed
+before the review, with a message and a QR code pointing to the safer alternative.
+
+The descriptor is built by the Ledger backend, signed with a PKI certificate carrying the
+@c GATED_SIGNING key usage, and forwarded by the wallet before the signing command.
+
+@section gating_architecture Architecture
+
+The implementation is split between the SDK and coin applications:
+
+- @b SDK: the APDU (@c CLA=0xB0, @c INS=0x12) and its chunked transport, the descriptor parsing
+  and signature verification, the storage of the descriptor until the review, its binding to the
+  operation type, the display period, the prelude page
+- @b Coin @b Application: app state, address format and optional fields, match with the
+  operation being signed, persistent display counter, through the entrypoints of
+  @ref gating_entrypoints.h
+
+@section gating_config App configuration
+
+In the app @c Makefile:
+
+@code
+ENABLE_GATING = 1
+@endcode
+
+This defines @c HAVE_GATING and enables the TLV and PKI libraries.
+
+The ADDRESS field bounds default to 20..32 bytes and can be overridden:
+
+@code
+DEFINES += GATING_ADDRESS_MIN_SIZE=32 GATING_ADDRESS_MAX_SIZE=44
+@endcode
+
+The generic APDU below is received by the SDK (@c HAVE_GATING_APDU). An app that only accepts
+descriptors on its own APDU disables it, and calls @ref gating_provide_descriptor from its
+handler:
+
+@code
+ENABLE_GATING_APDU = 0
+@endcode
+
+@section gating_apdu APDU interface
+
+| CLA  | INS  | P1   | P2                                 | Data       |
+|------|------|------|------------------------------------|------------|
+| 0xB0 | 0x12 | 0x01 | 0x00 first chunk, 0x80 next chunks | descriptor |
+
+The first chunk starts with the 2-byte big-endian length of the whole descriptor; next chunks
+are appended. The transport is shared with the other app features (@ref apdu_chunks.h): a
+continuation chunk is rejected when the payload in progress belongs to another feature.
+
+A new descriptor replaces the stored one, except while that one is bound to the operation in
+progress: from @ref gating_bind until the app erases it with @ref gating_clear, once the
+operation is signed or rejected.
+
+@section gating_tlv TLV payload
+
+| Name              | Tag  | Type         | Mandatory | Description                                                                        |
+|-------------------|------|--------------|-----------|------------------------------------------------------------------------------------|
+| STRUCTURE_TYPE    | 0x01 | uint8        | yes       | 0x0D (@c TYPE_GATED_SIGNING)                                                       |
+| STRUCTURE_VERSION | 0x02 | uint8        | yes       | 0x01                                                                               |
+| ADDRESS           | 0x22 | uint8[]      | no        | contract / program address, GATING_ADDRESS_MIN_SIZE..GATING_ADDRESS_MAX_SIZE bytes |
+| CHAIN_ID          | 0x23 | uint64       | no        | network identifier                                                                 |
+| DOMAIN_HASH       | 0x28 | uint8[32]    | no        | domain separator of a structured message                                           |
+| PRIMARY_TYPE_HASH | 0x2A | uint8[32]    | no        | hash of the primary type of a structured message                                   |
+| SELECTOR          | 0x40 | uint8[1..32] | no        | function selector, schema hash, ...                                                |
+| INTRO_MSG         | 0x82 | char[1..100] | yes       | printable message of the prelude                                                   |
+| TINY_URL          | 0x83 | char[1..30]  | yes       | printable URL of the QR code                                                       |
+| TX_TYPE           | 0x84 | uint8        | yes       | 0x00 transaction, 0x01 structured message                                          |
+| SIGNATURE         | 0x15 | uint8[]      | yes       | DER ECDSA signature (secp256k1)                                                    |
+
+The signature covers the SHA-256 of every TLV field except SIGNATURE, in reception order. A
+descriptor names a contract (ADDRESS, CHAIN_ID, SELECTOR) or a structured message (DOMAIN_HASH,
+PRIMARY_TYPE_HASH): which optional fields are required, and their sizes, depends on the blockchain
+and is checked by @ref handle_check_gating_descriptor.
+
+@section gating_entrypoints Coin-app entrypoints
+
+The coin app implements the entrypoints of @ref gating_entrypoints.h.
+
+| Entrypoint                           | Called              | Role                                                     |
+|--------------------------------------|---------------------|----------------------------------------------------------|
+| @ref handle_gating_reception_allowed | descriptor received | the app state accepts a descriptor (e.g. not in a swap)  |
+| @ref handle_check_gating_descriptor  | descriptor received | chain checks: address size, selector size, optional tags |
+| @ref handle_check_gating_transaction | operation bound     | chain, address and selector match the operation          |
+| @ref handle_gating_get_counter       | operation bound     | read the persistent display counter                      |
+| @ref handle_gating_set_counter       | signature approved  | write the persistent display counter                     |
+
+@section gating_api Coin-app API
+
+The coin app calls the functions of @ref gating.h.
+
+| Function                       | Role                                                              |
+|--------------------------------|-------------------------------------------------------------------|
+| @ref gating_bind               | bind the stored descriptor to the operation being signed          |
+| @ref gating_set_prelude        | flag the review as gated signing and set its prelude              |
+| @ref gating_apply_warning      | @ref gating_bind then @ref gating_set_prelude                     |
+| @ref gating_on_approval        | persist the display counter once the signature is approved        |
+| @ref gating_clear              | erase the descriptor once the review is over                      |
+| @ref gating_provide_descriptor | store a descriptor received by an app APDU                        |
+| @ref gating_status_to_sw       | standard status word of a @ref gating_status_t                    |
+
+@ref gating_bind is called once the operation is known, before its blind-signing review, with a
+@ref gating_context_t giving the operation type and coin-app data forwarded to
+@ref handle_check_gating_transaction. It returns @c true when no descriptor is stored, and
+@c false when the descriptor does not match the operation: the app then refuses the signature.
+
+@ref gating_set_prelude is called when the blind-signing review is built. It sets
+@c GATED_SIGNING_WARN and @c warning->prelude, the latter only once every
+@ref GATING_DISPLAY_PERIOD approved signatures. An app holding the whole operation when it
+starts the review calls @ref gating_apply_warning instead; an app that only holds it while
+parsing calls @ref gating_bind there, and @ref gating_set_prelude later. The prelude points into
+the descriptor, so the app stops using it when it calls @ref gating_clear.
+
+@ref gating_provide_descriptor returns a @ref gating_status_t, that @ref gating_status_to_sw maps
+to the status words below; an app may use its own instead.
+
+@section gating_sw Status words
+
+| SW     | Meaning                                                       |
+|--------|---------------------------------------------------------------|
+| 0x9000 | success, or chunk received                                    |
+| 0x6A80 | invalid chunk or descriptor, or descriptor refused by the app |
+| 0x6982 | invalid descriptor signature                                  |
+| 0x6B00 | unknown P1                                                    |
+| 0x6980 | descriptor bound to the review in progress, or app busy       |
+| 0x6C00 | APDU shorter than its Lc                                      |
+
+*/

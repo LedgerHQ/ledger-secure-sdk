@@ -30,6 +30,7 @@ ledger_unit_tests_add_test(
     COMPILE_DEFS ${TC_COMPILE_DEFS}
                  LIBBSD_OVERLAY
     COMPILE_OPTIONS -UHAVE_ADDRESS_BOOK
+                    -UHAVE_GATING
 )
 target_link_libraries(test_transaction_check PRIVATE bsd)
 
