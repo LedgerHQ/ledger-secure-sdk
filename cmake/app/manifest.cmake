@@ -11,6 +11,7 @@ set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPEN
 
 # Reads a string value; only headers and key lines, to keep list items balanced.
 function(ledger_app_manifest_read section key out)
+    cmake_parse_arguments(_arg "OPTIONAL" "" "" ${ARGN})
     file(STRINGS ${LEDGER_APP_MANIFEST} _lines REGEX "^(\\[.*\\]|${key} *=.*)$")
     set(_in_section FALSE)
     foreach(_line IN LISTS _lines)
@@ -21,5 +22,9 @@ function(ledger_app_manifest_read section key out)
             return()
         endif()
     endforeach()
+    if(_arg_OPTIONAL)
+        unset(${out} PARENT_SCOPE)
+        return()
+    endif()
     message(FATAL_ERROR "Missing [${section}] ${key} in ${LEDGER_APP_MANIFEST}")
 endfunction()
