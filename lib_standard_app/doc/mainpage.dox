@@ -272,7 +272,7 @@ buffer_t b = buffer_create(my_array, sizeof(my_array));
 
 @section standard_app_bip32 BIP32 Path
 
-<b>Files:</b> `bip32.h`, `bip32.c`
+<b>Files:</b> `libraries/data/bip32/bip32.h`, `libraries/data/bip32/bip32.c` (still reachable as `lib_standard_app/bip32.h` and `.c`)
 
 Parsing, serialisation, and formatting of BIP32 derivation paths.
 
@@ -354,7 +354,7 @@ Human-readable string formatting for display on device screens.
 
 @subsection standard_app_encoding_base58 Base58
 
-<b>Files:</b> `base58.h`, `base58.c`
+<b>Files:</b> `libraries/data/base58/base58.h`, `libraries/data/base58/base58.c` (still reachable as `lib_standard_app/base58.h` and `.c`)
 
 Bitcoin Base58 alphabet encode/decode.
 

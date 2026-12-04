@@ -107,6 +107,11 @@ SOURCES_SDK += \
     $(SDK_SOURCE_FROM_APP) \
     $(SDK_SOURCE_FILES)
 
+# lib_standard_app/<name>.c redirects to libraries/data/<name>/<name>.c. The redirection is not built when
+# that directory is built as a component, whether it comes from the scan or from the App sources.
+SDK_REDIRECTED_SOURCES = bip32 base58
+SOURCES_SDK := $(filter-out $(foreach name, $(SDK_REDIRECTED_SOURCES), $(if $(filter libraries/data/$(name), $(SDK_SOURCE_PATH)), $(BOLOS_SDK)/lib_standard_app/$(name).c)), $(SOURCES_SDK))
+
 SOURCES_APP += $(filter-out %.pb.c, $(abspath \
     $(SOURCE_FILES) \
     $(foreach libdir, $(SOURCE_PATH) $(APP_SOURCE_PATH), $(shell find $(libdir) -name '*.[csS]')) \

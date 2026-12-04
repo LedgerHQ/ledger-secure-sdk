@@ -144,6 +144,33 @@ ifeq ($(ENABLE_TLV_LIBRARY), 1)
 endif
 
 #####################################################################
+#                            CODEC LIBRARIES                        #
+#####################################################################
+# BIP44 is built on the BIP32 path patterns.
+ifeq ($(ENABLE_BIP44_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/bip44 libraries/data/bip32
+endif
+
+ifeq ($(ENABLE_BASE64_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/base64
+endif
+
+ifeq ($(ENABLE_BECH32_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/bech32
+endif
+
+ifeq ($(ENABLE_RLP_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/rlp
+endif
+
+#####################################################################
+#                          BIGINT LIBRARY                           #
+#####################################################################
+ifeq ($(ENABLE_BIGINT_LIBRARY), 1)
+    SDK_SOURCE_PATH += libraries/data/bigint
+endif
+
+#####################################################################
 #                            PKI LIBRARY                            #
 #####################################################################
 ifeq ($(ENABLE_PKI_LIBRARY), 1)
@@ -179,6 +206,14 @@ endif
 
 ifeq ($(DEBUG_OS_STACK_CONSUMPTION), 1)
     DEFINES += DEBUG_OS_STACK_CONSUMPTION=1
+endif
+
+ifneq ($(DEBUG_SEMIHOSTED), 0)
+    ifneq ($(DEBUG_OVER_USB), 0)
+        $(error Can't set both DEBUG_SEMIHOSTED & DEBUG_OVER_USB)
+    endif
+    DEFINES += HAVE_PRINTF
+    DEFINES += HAVE_SEMIHOSTED_PRINTF
 endif
 
 ifneq ($(DEBUG_OVER_USB), 0)
@@ -313,7 +348,16 @@ ifneq ($(DISABLE_STANDARD_SEPROXYHAL), 1)
 endif
 
 ifneq ($(DISABLE_STANDARD_APP_FILES), 1)
-SDK_SOURCE_PATH += lib_standard_app
+SDK_SOURCE_PATH += lib_standard_app libraries/data/bip32 libraries/data/base58
+endif
+
+# bip32 and base58 are part of the standard app files; these flags select them on their own.
+ifeq ($(ENABLE_BIP32_LIBRARY), 1)
+SDK_SOURCE_PATH += libraries/data/bip32
+endif
+
+ifeq ($(ENABLE_BASE58_LIBRARY), 1)
+SDK_SOURCE_PATH += libraries/data/base58
 endif
 
 ifneq ($(DISABLE_STANDARD_APP_SYNC_RAPDU), 1)
