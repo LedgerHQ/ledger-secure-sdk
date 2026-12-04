@@ -455,6 +455,9 @@ arguments:
 - A boolean to indicate if true (to determine the icon)
 - A quit callback, called when timer times out (or both buttons are pressed)
 
+@ref nbgl_useCaseStatusWithDescription() does the same, with a description string drawn under the
+message (NULL gives the same page as @ref nbgl_useCaseStatus()).
+
 @subsection use_case_review_status Pre-defined review status Use Case
 
 \image{inline} html UseCase-Nano-Review-Status.png width=600
