@@ -1,0 +1,182 @@
+/** @page codec_mainpage Codec libraries
+
+@section codec_intro Introduction
+
+`libraries/data` groups small, dependency-free encoders, decoders and path helpers used by blockchain
+applications. Every function works on caller-provided buffers, checks its bounds, and never
+allocates.
+
+Library | Content | Enabled by
+------- | ------- | ----------
+@ref codec_base58 | Base58 encoding and decoding | standard app files, or `ENABLE_BASE58_LIBRARY`
+@ref codec_base64 | Base64 (RFC 4648), strict decoding | `ENABLE_BASE64_LIBRARY`
+@ref codec_bech32 | Bech32, Bech32m and SegWit addresses | `ENABLE_BECH32_LIBRARY`
+@ref codec_bip32 | BIP32 path reading, formatting and pattern matching | standard app files, or `ENABLE_BIP32_LIBRARY`
+@ref codec_bip44 | Standard BIP44, BIP49, BIP84... path check | `ENABLE_BIP44_LIBRARY`
+@ref codec_rlp | RLP header decoding, item reader and encoder | `ENABLE_RLP_LIBRARY`
+
+@section codec_enable Enabling a library
+
+With the Makefile, set the flag in the application Makefile:
+
+@code{.mk}
+ENABLE_BASE64_LIBRARY = 1
+ENABLE_BECH32_LIBRARY = 1
+@endcode
+
+With CMake, pass the option, for instance `-DENABLE_BASE64_LIBRARY=ON`. `bip32` and `base58` belong to
+the standard app files: CMake always builds them, and the Makefile builds them unless
+`DISABLE_STANDARD_APP_FILES=1`, in which case `ENABLE_BIP32_LIBRARY` and `ENABLE_BASE58_LIBRARY`
+select them on their own. `ENABLE_BIP44_LIBRARY` also builds `bip32`.
+
+Include the header of the library: `base58.h`, `base64.h`, `segwit_addr.h`, `bip32.h`,
+`bip32_path_pattern.h`, `bip44_standard.h`, `rlp_utils.h`, `rlp_item.h`, `rlp_encoder.h`.
+
+@section codec_conventions Conventions
+
+- Functions return a `bool`, or a length with `-1` on error, as stated in their documentation.
+- Decoders are strict: they reject non-canonical input (RLP, Base64) instead of accepting it.
+- Unit tests live in each `unit-tests/` directory, and a fuzzer covers every library
+  (`fuzzing/sdk-fuzz`).
+
+@section codec_base58 Base58
+
+<b>Files:</b> `libraries/data/base58/base58.h`, `libraries/data/base58/base58.c`
+
+Bitcoin Base58 alphabet. `base58_encode()` and `base58_decode()` return the number of bytes written,
+or `-1` if the buffer is too small or the input is invalid. Inputs are limited to
+`MAX_ENC_INPUT_SIZE` bytes when encoding and `MAX_DEC_INPUT_SIZE` characters when decoding.
+
+The files `lib_standard_app/base58.h` and `.c` redirect to this library, so that existing
+applications keep building.
+
+@section codec_base64 Base64
+
+<b>Files:</b> `libraries/data/base64/base64.h`, `libraries/data/base64/base64.c`
+
+Four variants, selected with a @ref base64_variant_t value: standard or URL alphabet, padded or not.
+
+@code{.c}
+uint8_t data[] = {0x66, 0x6f, 0x6f};
+char    text[BASE64_PADDED_ENCODED_SIZE(sizeof(data))];
+
+int len = base64_encode(data, sizeof(data), text, sizeof(text), BASE64_STANDARD_PADDED);
+// len == 4, text == "Zm9v"
+
+uint8_t raw[BASE64_DECODED_MAX_LEN(4)];
+int     raw_len = base64_decode("Zm9v", 4, raw, sizeof(raw), BASE64_STANDARD_PADDED);
+@endcode
+
+The decoder rejects characters outside the alphabet (spaces included), missing, extra or misplaced
+padding, and unused trailing bits that are not zero. On failure the bytes already written to the
+output are zeroed.
+
+@section codec_bech32 Bech32 and SegWit
+
+<b>Files:</b> `libraries/data/bech32/segwit_addr.h`, `libraries/data/bech32/segwit_addr.c`
+
+Bech32 (BIP 173), Bech32m (BIP 350) and the SegWit address layer built on them.
+
+@code{.c}
+char address[73 + sizeof("bc")];  // 73 + strlen(hrp) bytes
+if (segwit_addr_encode(address, "bc", 0, program, 20)) { ... }
+
+int     version;
+uint8_t prog[40];
+size_t  prog_len;
+if (segwit_addr_decode(&version, prog, &prog_len, "bc", address)) { ... }
+@endcode
+
+`bech32_encode()` and `bech32_decode()` give access to the raw 5-bit values. On failure the output
+string is empty, and `*data_len` is 0 for the decoder. The `hrp` buffer of `bech32_decode()` needs at
+most 84 bytes.
+
+@section codec_bip32 BIP32 paths
+
+<b>Files:</b> `libraries/data/bip32/bip32.h`, `libraries/data/bip32/bip32.c`,
+`libraries/data/bip32/bip32_path_pattern.h`, `libraries/data/bip32/bip32_path_pattern.c`
+
+`bip32_path_read()`, `bip32_path_format()` and `bip32_path_format_simple()` read a path from a
+buffer and format it as `44'/0'/0'/0/0`. `bip32_path_format()` clears the output and returns
+`false` if the text does not fit. The files `lib_standard_app/bip32.h` and `.c` redirect to this
+library.
+
+The pattern engine tells which pattern of a table a path matches. A pattern lists the first levels of
+a path (hardened or not, with a range of values), and how many unhardened levels may follow. The
+application owns the table and decides what a match means.
+
+@code{.c}
+// m/44'/0'/account'/change/index
+static const bip32_level_t legacy[] = {
+    BIP32_LEVEL_HARDENED(44),
+    BIP32_LEVEL_HARDENED(0),
+    BIP32_LEVEL_HARDENED_UP_TO(100),
+    BIP32_LEVEL_UNHARDENED_UP_TO(1),
+    BIP32_LEVEL_UNHARDENED_UP_TO(50000),
+};
+static const bip32_path_pattern_t patterns[] = {
+    BIP32_PATTERN(PATH_LEGACY, legacy, 0),
+};
+
+if (bip32_path_match(path, path_len, patterns, ARRAYLEN(patterns)) == PATH_LEGACY) { ... }
+@endcode
+
+`bip32_path_match()` returns the `id` of the first matching pattern, or `BIP32_PATH_NO_MATCH`.
+`bip32_path_matches_levels()` does the same for levels built at run time. The levels of a static
+pattern are resolved with `PIC()`.
+
+@section codec_bip44 Standard paths
+
+<b>Files:</b> `libraries/data/bip44/bip44_standard.h`, `libraries/data/bip44/bip44_standard.c`
+
+`bip44_is_standard()` tells whether a path is a standard `purpose'/coin_type'/account'/...` path,
+so that an application can for instance export a key without asking the user, and ask only for the
+others. A path is standard if its first three levels are hardened, the account is at most the
+configured maximum, and any further level is not hardened. The purpose 48 (BIP48) also requires a
+hardened script type, 1' or 2'.
+
+@code{.c}
+static const uint32_t coin_types[] = {0};
+static const bip44_standard_t rules = {
+    .purposes         = NULL,  // 44, 49, 84, 86, 87, 45 and 48
+    .coin_types       = coin_types,
+    .coin_types_count = ARRAYLEN(coin_types),
+    .max_account      = BIP44_MAX_ACCOUNT_RECOMMENDED,
+};
+
+if (bip44_is_standard(path, path_len, &rules)) { ... }
+@endcode
+
+Other paths that are also standard for the application go in the `extra` table of patterns.
+`BIP44_MAX_ADDRESS_INDEX_RECOMMENDED` is informational: the address index is not checked.
+
+@section codec_rlp RLP
+
+<b>Files:</b> `libraries/data/rlp/rlp_utils.h`, `libraries/data/rlp/rlp_item.h`, `libraries/data/rlp/rlp_encoder.h`
+
+Three layers, from the lowest to the highest:
+
+- `rlp_decode_length()` and `rlp_can_decode()` read the header of an item, for streaming parsers.
+  Lengths of more than 4 bytes and non-canonical lengths are rejected.
+- `rlp_item_read()`, `rlp_list_next()` and `rlp_item_to_uint64()` walk an item and its list, with
+  bounds checking. Nothing is copied: an item points into the buffer.
+- `rlp_encode_bytes()`, `rlp_encode_uint64()`, `rlp_encode_uint()` and `rlp_encode_list_header()`
+  write canonical encodings. Nothing is written on failure.
+
+@code{.c}
+rlp_item_t list, item;
+uint32_t   offset = 0;
+
+if (!rlp_item_read(buffer, buffer_len, &list) || !list.is_list) {
+    return false;
+}
+while (rlp_list_next(&list, &offset, &item) == RLP_NEXT_ITEM) {
+    uint64_t value;
+    if (!item.is_list && rlp_item_to_uint64(&item, &value)) { ... }
+}
+@endcode
+
+Test `rlp_list_next()` for `RLP_NEXT_ERROR` after the loop to tell a truncated list from the end of
+the list.
+
+*/

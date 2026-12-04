@@ -83,7 +83,7 @@ tokens = [
 
 [[targets]]
 fuzzer = "fuzz_base58"
-key_files = ["lib_standard_app/base58.c"]
+key_files = ["libraries/data/base58/base58.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
 
 [targets.dictionary]
@@ -102,8 +102,112 @@ tokens = [
 ]
 
 [[targets]]
+fuzzer = "fuzz_rlp"
+key_files = ["libraries/data/rlp/rlp_utils.c", "libraries/data/rlp/rlp_item.c", "libraries/data/rlp/rlp_encoder.c"]
+seeds = { ins = [0x01, 0x02] }
+
+[targets.dictionary]
+tokens = [
+    { name = "rlp_single_max",  value = "\\x7F" },
+    { name = "rlp_str_empty",   value = "\\x80" },
+    { name = "rlp_str_short_max", value = "\\xB7" },
+    { name = "rlp_str_len1",    value = "\\xB8" },
+    { name = "rlp_str_len4",    value = "\\xBB" },
+    { name = "rlp_str_len5",    value = "\\xBC" },
+    { name = "rlp_list_empty",  value = "\\xC0" },
+    { name = "rlp_list_short_max", value = "\\xF7" },
+    { name = "rlp_list_len1",   value = "\\xF8" },
+    { name = "rlp_list_len4",   value = "\\xFB" },
+    { name = "rlp_list_len8",   value = "\\xFF" },
+    { name = "rlp_len_55",      value = "\\x37" },
+    { name = "rlp_len_56",      value = "\\x38" },
+]
+
+[[targets]]
+fuzzer = "fuzz_base64"
+key_files = ["libraries/data/base64/base64.c"]
+seeds = { ins = [0x01, 0x02, 0x03] }
+
+[targets.dictionary]
+tokens = [
+    { name = "b64_pad1",   value = "=" },
+    { name = "b64_pad2",   value = "==" },
+    { name = "b64_plus",   value = "+" },
+    { name = "b64_slash",  value = "/" },
+    { name = "b64_minus",  value = "-" },
+    { name = "b64_under",  value = "_" },
+    { name = "b64_foo",    value = "Zm9v" },
+    { name = "b64_f",      value = "Zg==" },
+    { name = "b64_fo",     value = "Zm8=" },
+    { name = "b64_foobar", value = "Zm9vYmFy" },
+    { name = "b64_nonzero_trailing", value = "Zh==" },
+]
+
+[[targets]]
+fuzzer = "fuzz_bech32"
+key_files = ["libraries/data/bech32/segwit_addr.c"]
+seeds = { ins = [0x01, 0x02, 0x03, 0x04] }
+
+[targets.dictionary]
+tokens = [
+    { name = "bech32_sep",      value = "1" },
+    { name = "bech32_bc1q",     value = "bc1q" },
+    { name = "bech32_bc1p",     value = "bc1p" },
+    { name = "bech32_tb1q",     value = "tb1q" },
+    { name = "bech32_charset",  value = "qpzry9x8gf2tvdw0s3jn54khce6mua7l" },
+    { name = "bech32_empty",    value = "a12uel5l" },
+    { name = "bech32m_empty",   value = "a1lqfn3a" },
+    { name = "bech32_upper",    value = "A12UEL5L" },
+    { name = "segwit_v0_p2wpkh", value = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" },
+    { name = "segwit_v1_taproot", value = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0" },
+]
+
+[[targets]]
+fuzzer = "fuzz_uint256"
+key_files = ["libraries/data/bigint/uint256.c", "libraries/data/bigint/uint128.c", "libraries/data/bigint/uint_limbs.c"]
+seeds = { ins = [0x01, 0x02, 0x03, 0x04, 0x05] }
+
+[targets.dictionary]
+tokens = [
+    { name = "u_zero",     value = "\\x00\\x00\\x00\\x00" },
+    { name = "u_one",      value = "\\x00\\x00\\x00\\x01" },
+    { name = "u_ones",     value = "\\xFF\\xFF\\xFF\\xFF" },
+    { name = "u_top_bit",  value = "\\x80\\x00\\x00\\x00" },
+    { name = "u_below_top", value = "\\x7F\\xFF\\xFF\\xFF" },
+    { name = "u_16_bits",  value = "\\x00\\x01\\x00\\x00" },
+]
+
+[[targets]]
+fuzzer = "fuzz_bip32_path"
+key_files = ["libraries/data/bip32/bip32_path_pattern.c"]
+seeds = { ins = [0x01] }
+
+[targets.dictionary]
+tokens = [
+    { name = "path_two_levels",  value = "\\x02\\x00" },
+    { name = "path_any_extra",   value = "\\xFF" },
+    { name = "kind_hardened",    value = "\\x01" },
+    { name = "kind_either",      value = "\\x02" },
+    { name = "index_largest",    value = "\\xFF\\xFE" },
+]
+
+[[targets]]
+fuzzer = "fuzz_bip44"
+key_files = ["libraries/data/bip44/bip44_standard.c"]
+seeds = { ins = [0x01] }
+
+[targets.dictionary]
+tokens = [
+    { name = "bip44_coin_flag",   value = "\\x03" },
+    { name = "bip44_no_purposes", value = "\\x00" },
+    { name = "bip44_all_purposes", value = "\\xFF" },
+    { name = "bip44_account_max", value = "\\x64" },
+    { name = "bip44_index_largest", value = "\\xFF\\xFE" },
+]
+
+[[targets]]
 fuzzer = "fuzz_bip32"
-key_files = ["lib_standard_app/bip32.c"]
+key_files = ["libraries/data/bip32/bip32.c"]
 seeds = { ins = [0x01, 0x02, 0x03] }
 
 [targets.dictionary]

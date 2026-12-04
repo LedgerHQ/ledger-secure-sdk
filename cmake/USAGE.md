@@ -304,6 +304,7 @@ cmake --preset flex -DDEBUG=1
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `DEBUG`                       | `-Og -g3` instead of `-Oz -g0`, `PRINTF` over the debug channel          |
 | `DEBUG_OVER_USB`              | `PRINTF` over USB CDC, without the OS IO stack; not with `DEBUG`         |
+| `DEBUG_SEMIHOSTED`            | `PRINTF` to the Speculos console through semihosting; not with `DEBUG_OVER_USB` |
 | `DISABLE_DEBUG_LEDGER_ASSERT` | No assert display in a `DEBUG` / `DEBUG_OVER_USB` build                  |
 | `DISABLE_DEBUG_THROW`         | No `THROW` tracing in a `DEBUG` / `DEBUG_OVER_USB` build                 |
 | `DEBUG_OS_STACK_CONSUMPTION`  | Tracks the OS stack consumption                                          |

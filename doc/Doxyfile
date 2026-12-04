@@ -838,6 +838,15 @@ INPUT                  = \
                          fuzzing/include \
                          lib_alloc \
                          lib_alloc/doc \
+                         libraries/data/bigint \
+                         libraries/data/bigint/doc \
+                         libraries/data/base58 \
+                         libraries/data/base64 \
+                         libraries/data/bech32 \
+                         libraries/data/bip32 \
+                         libraries/data/bip44 \
+                         libraries/data/doc \
+                         libraries/data/rlp \
                          lib_cxng/doc \
                          lib_cxng/include \
                          lib_cxng/src \

@@ -22,8 +22,8 @@ ledger_fuzz_setup()
 set(_SDK_FUZZ_SAN "${LEDGER_FUZZ_DEFAULT_SANITIZERS}")
 
 set(SDK_FUZZ_TARGETS
-    fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_bip32
-    fuzz_lists fuzz_nfc_ndef fuzz_qrcodegen fuzz_tlv_dynamic_descriptor
+    fuzz_alloc fuzz_alloc_utils fuzz_apdu_parser fuzz_base58 fuzz_base64 fuzz_bech32 fuzz_bip32 fuzz_bip32_path fuzz_bip44
+    fuzz_lists fuzz_nfc_ndef fuzz_qrcodegen fuzz_rlp fuzz_uint256 fuzz_tlv_dynamic_descriptor
     fuzz_tlv_trusted_name fuzz_nbgl_page fuzz_address_book
     fuzz_address_book_crypto fuzz_gating)
 
@@ -115,6 +115,34 @@ absolution_add_fuzzer(
 )
 
 absolution_add_fuzzer(
+    NAME fuzz_base64
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/base64/base64.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_base64.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_base64.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/base64
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_bech32
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/bech32/segwit_addr.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_bech32.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bech32.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bech32
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
     NAME fuzz_bip32
     TARGETS
         ${SDK_FUZZ_MOCK_SOURCES}
@@ -124,6 +152,67 @@ absolution_add_fuzzer(
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bip32.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS}
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_rlp
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/rlp/rlp_utils.c
+        ${BOLOS_SDK}/libraries/data/rlp/rlp_item.c
+        ${BOLOS_SDK}/libraries/data/rlp/rlp_encoder.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_rlp.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_rlp.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/rlp
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_uint256
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/bigint/uint256.c
+        ${BOLOS_SDK}/libraries/data/bigint/uint128.c
+        ${BOLOS_SDK}/libraries/data/bigint/uint_limbs.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_uint256.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_uint256.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bigint
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_bip32_path
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/bip32/bip32_path_pattern.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_bip32_path.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bip32_path.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bip32
+    LINK_LIBRARIES secure_sdk
+)
+
+absolution_add_fuzzer(
+    NAME fuzz_bip44
+    TARGETS
+        ${SDK_FUZZ_MOCK_SOURCES}
+        ${BOLOS_SDK}/libraries/data/bip44/bip44_standard.c
+        ${BOLOS_SDK}/libraries/data/bip32/bip32_path_pattern.c
+    HARNESS
+        ${CMAKE_SOURCE_DIR}/harness/fuzz_bip44.c
+    ENTRY fuzz_entry
+    INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bip44.zon
+    SANITIZERS ${_SDK_FUZZ_SAN}
+    INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bip44 ${BOLOS_SDK}/libraries/data/bip32
     LINK_LIBRARIES secure_sdk
 )
 
