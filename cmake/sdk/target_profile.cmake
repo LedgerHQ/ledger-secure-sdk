@@ -245,12 +245,12 @@ endif()
 if(NOT ledger-secure-sdk_IS_TOP_LEVEL)
     include(${CMAKE_CURRENT_LIST_DIR}/../app/manifest.cmake)
     ledger_app_manifest_read(metadata author _author)
-    if(NOT LEDGER_APP_COPYRIGHT)
-        message(FATAL_ERROR "ledger_app: COPYRIGHT is required")
+    list(APPEND LEDGER_APP_DEFS APP_METADATA_AUTHOR="${_author}")
+    ledger_app_manifest_read(metadata copyright _copyright OPTIONAL)
+    if(NOT DEFINED _copyright)
+        set(_copyright "unknown")
     endif()
-    list(APPEND LEDGER_APP_DEFS
-        APP_METADATA_AUTHOR="${_author}"
-        APP_METADATA_COPYRIGHT="${LEDGER_APP_COPYRIGHT}")
+    list(APPEND LEDGER_APP_DEFS APP_METADATA_COPYRIGHT="${_copyright}")
 endif()
 
 # Address book needs a larger buffer
