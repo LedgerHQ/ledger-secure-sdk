@@ -207,16 +207,21 @@ The version comes from the app `project(... VERSION x.y.z)` and gives
 ### 2.2. App manifest
 
 `ledger_app.toml` at the app root is required. Its `[metadata]` `author` gives
-`APP_METADATA_AUTHOR`, and the `COPYRIGHT` argument of `ledger_app()` gives
-`APP_METADATA_COPYRIGHT`; a missing one fails the
-configure step. Editing the manifest re-runs the configure step.
+`APP_METADATA_AUTHOR`; a missing one fails the configure step. Its optional
+`[metadata]` `copyright` gives `APP_METADATA_COPYRIGHT`, which is `"unknown"` when
+the field is missing. Editing the manifest re-runs the configure step.
+
+```toml
+[metadata]
+author = "My Company"
+copyright = "(c) 2026 My Company"
+```
 
 ### 2.3. `ledger_app()`
 
 ```cmake
 ledger_app(
     NAME            "MyApp"
-    COPYRIGHT       "(c) 2026 My Company"
     ICON_NANOX      icons/app_14px.gif
     ICON_NANOS2     icons/app_14px.gif
     ICON_STAX       icons/app_32px.gif
@@ -234,7 +239,6 @@ ledger_app(
 | Argument          | Meaning                                                              |
 | ----------------- | -------------------------------------------------------------------- |
 | `NAME`            | Application name (`APPNAME`), required                               |
-| `COPYRIGHT`       | Copyright notice (`APP_METADATA_COPYRIGHT`), required                |
 | `ICON_<TARGET>`   | App icon, required for the target being built                        |
 | `GLYPHS_DIR`      | App glyphs directory                                                 |
 | `ICON_HOME_NANO`  | Nano home screen icon, generated from the Nano app icon; its file name gives the glyph name |
