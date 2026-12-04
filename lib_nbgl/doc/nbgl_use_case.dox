@@ -416,6 +416,9 @@ arguments:
 
 If it's a success status, a *success* tune will be automatically played.
 
+@ref nbgl_useCaseStatusWithDescription() does the same, with a description string drawn under the
+message in a smaller font (NULL gives the same page as @ref nbgl_useCaseStatus()).
+
 @subsection use_case_review_status Pre-defined review status Use Case
 
 \image{inline} html UseCase-Review-Status.png height=400

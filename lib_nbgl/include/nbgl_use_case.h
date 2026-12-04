@@ -621,6 +621,10 @@ void nbgl_useCaseAdvancedChoiceWithDetails(const nbgl_icon_details_t *centerIcon
                                            nbgl_warningDetails_t     *details,
                                            nbgl_choiceCallback_t      callback);
 void nbgl_useCaseStatus(const char *message, bool isSuccess, nbgl_callback_t quitCallback);
+void nbgl_useCaseStatusWithDescription(const char     *message,
+                                       const char     *description,
+                                       bool            isSuccess,
+                                       nbgl_callback_t quitCallback);
 
 void nbgl_useCaseConfirm(const char     *message,
                          const char     *subMessage,
