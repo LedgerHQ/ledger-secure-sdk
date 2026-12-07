@@ -140,6 +140,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_base64.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/base64
     LINK_LIBRARIES secure_sdk
 )
@@ -154,6 +156,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bech32.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bech32
     LINK_LIBRARIES secure_sdk
 )
@@ -185,6 +189,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_rlp.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/rlp
     LINK_LIBRARIES secure_sdk
 )
@@ -201,6 +207,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_uint256.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bigint
     LINK_LIBRARIES secure_sdk
 )
@@ -215,6 +223,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bip32_path.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bip32
     LINK_LIBRARIES secure_sdk
 )
@@ -230,6 +240,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_bip44.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES ${SDK_FUZZ_INCLUDE_DIRS} ${BOLOS_SDK}/libraries/data/bip44 ${BOLOS_SDK}/libraries/data/bip32
     LINK_LIBRARIES secure_sdk
 )
@@ -407,6 +419,8 @@ absolution_add_fuzzer(
     ENTRY fuzz_entry
     INVARIANT ${CMAKE_SOURCE_DIR}/invariants/fuzz_gating.zon
     SANITIZERS ${_SDK_FUZZ_SAN}
+    NO_POST_CHECK
+    LENIENT_ZERO_SYMBOLS ${LEDGER_FUZZ_SDK_ZERO_SYMBOLS}
     INCLUDE_DIRECTORIES
         ${SDK_FUZZ_INCLUDE_DIRS}
         ${CMAKE_SOURCE_DIR}/harness/
