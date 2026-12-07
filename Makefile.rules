@@ -100,6 +100,12 @@ APP_SOURCE_PROTOC = $(filter %.pb.c, $(APP_SOURCE_FILES) $(SOURCE_FILES)) $(APP_
 # Remaining real App source files (SDK/gen extracted above, proto filtered globally hereafter)
 APP_SOURCE_OWN = $(filter-out $(SDK_SOURCE_FROM_APP) $(APP_SOURCE_GEN), $(APP_SOURCE_FILES))
 
+# RSA support: sources and private headers of the software implementation.
+ifneq ($(filter HAVE_RSA,$(DEFINES)),)
+    SDK_SOURCE_FILES += $(addprefix $(BOLOS_SDK)/lib_cxng/src/, cx_rsa.c cx_pkcs1.c cx_ram.c)
+    INCLUDES_PATH_SDK_BASE += $(BOLOS_SDK)/lib_cxng/src
+endif
+
 # Separate SDK and APP and GEN sources
 # SDK unit tests live next to the components, in unit-tests/ directories: not app code.
 SOURCES_SDK += \
