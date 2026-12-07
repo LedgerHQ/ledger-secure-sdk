@@ -24,15 +24,34 @@
       }
     },
     {
+      "name": "ledger-sym",
+      "hidden": true,
+      "inherits": "ledger-fuzz",
+      "description": "ledger-fuzz plus the sym_<target> KLEE targets; LEDGER_SYM_TOOLCHAIN_BIN must point at the clang/llvm bin dir KLEE was built against.",
+      "cacheVariables": {
+        "LEDGER_SYM": "ON",
+        "LEDGER_SYM_TOOLCHAIN_BIN": "$env{LEDGER_SYM_TOOLCHAIN_BIN}"
+      }
+    },
+    {
       "name": "fuzz",
       "inherits": "ledger-fuzz",
       "displayName": "Fuzz targets (host clang, libFuzzer)"
+    },
+    {
+      "name": "fuzz-sym",
+      "inherits": "ledger-sym",
+      "displayName": "Fuzz and KLEE targets (host clang, libFuzzer, KLEE)"
     }
   ],
   "buildPresets": [
     {
       "name": "fuzz",
       "configurePreset": "fuzz"
+    },
+    {
+      "name": "fuzz-sym",
+      "configurePreset": "fuzz-sym"
     }
   ],
   "testPresets": [
@@ -48,6 +67,11 @@
       "name": "fuzz",
       "inherits": "ledger-fuzz",
       "configurePreset": "fuzz"
+    },
+    {
+      "name": "fuzz-sym",
+      "inherits": "ledger-fuzz",
+      "configurePreset": "fuzz-sym"
     }
   ]
 }

@@ -177,8 +177,16 @@ configure_fuzz_build() {
     generator=(-G Ninja)
   fi
 
+  # Extra -D flags a caller needs (e.g. sym-campaign.sh turning on LEDGER_SYM).
+  # They are part of the configure identity so the hash below reconfigures when
+  # they change. Kept optional and empty-safe under `set -u`.
+  local -a extra_args=()
+  if [[ -n "${EXTRA_CMAKE_ARGS+x}" ]]; then
+    extra_args=("${EXTRA_CMAKE_ARGS[@]}")
+  fi
+
   # The generated prefix size is compiled in, so it is part of the configure identity.
-  local _config_key="${app_dir}|${fuzz_subdir}|${build_type}|${sdk_dir}|${target}|${sanitizer}|${llvm_coverage}"
+  local _config_key="${app_dir}|${fuzz_subdir}|${build_type}|${sdk_dir}|${target}|${sanitizer}|${llvm_coverage}|${extra_args[*]}"
   local _config_hash
   _config_hash=$(printf '%s' "${_config_key}" | sha256sum | cut -d' ' -f1)
   local _hash_file="${build_dir}/.fuzz-configure-hash"
@@ -204,7 +212,8 @@ configure_fuzz_build() {
       -D SANITIZER="${sanitizer}" \
       -D FUZZ_ENABLE_SOURCE_COVERAGE="${llvm_coverage}" \
       -D APP_BUILD_PATH="$(pwd)" \
-      "${generator[@]}"
+      "${generator[@]}" \
+      "${extra_args[@]}"
   )
 
   echo "${_config_hash}" > "${_hash_file}"

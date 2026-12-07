@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Replay corpus inputs through a coverage binary and turn the profiles into an
-# llvm-cov report. app-campaign.sh sources it, and it also runs standalone to
-# re-report an existing run directory without re-fuzzing.
+# Replay corpus inputs (and KLEE .ktest cases) through a coverage binary and turn
+# the profiles into an llvm-cov report. One implementation, shared by both
+# launchers: app-campaign.sh sources it for the libFuzzer run, sym-campaign.sh
+# sources it for the KLEE run, and it also runs standalone to re-report an
+# existing run directory without re-fuzzing.
+#
+# Both engines emit the same thing -- input files the coverage binary can replay
+# -- so there is one replay path and one report, not one per engine.
 #
 # Sourced: defines replay_inputs() and generate_coverage_report() and returns.
 # Executed: replays each target's corpus under a run directory and reports.
@@ -82,7 +87,7 @@ generate_coverage_report() {
     return 1
   fi
 
-  # A file list, not argv: a long run leaves tens of thousands of profraws,
+  # A file list, not argv: a long KLEE run leaves tens of thousands of profraws,
   # past the kernel's argument size limit.
   local profraw_list="${run_dir}/profraw-inputs.txt"
   printf '%s\n' "${all_profraws[@]}" > "${profraw_list}"

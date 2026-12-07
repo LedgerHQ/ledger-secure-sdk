@@ -11,7 +11,7 @@ in sync (see [Conventions](#conventions)).
 | ------------------ | ---------------- | ----------------------------------------- |
 | [Unit-Test framework](#1-unit-test-framework-ledgerut) | `LedgerUT.cmake` | Unity/CMock unit tests for the SDK and SDK-based apps |
 | [App build](#2-app-build-ledgerapp) | `LedgerApp.cmake` | `app` library and device binary of an SDK-based app |
-| [Fuzzing harness](#3-fuzzing-harness-ledgerharness) | `LedgerHarness.cmake` | libFuzzer targets for SDK-based apps |
+| [Fuzzing and symbolic harness](#3-fuzzing-and-symbolic-harness-ledgerharness) | `LedgerHarness.cmake` | libFuzzer and KLEE targets for SDK-based apps |
 
 ---
 
@@ -321,10 +321,11 @@ time is the same.
 
 ---
 
-## 3. Fuzzing harness (`LedgerHarness`)
+## 3. Fuzzing and symbolic harness (`LedgerHarness`)
 
-Builds [libFuzzer](https://llvm.org/docs/LibFuzzer.html) targets for embedded
-apps built on top of the SDK. [Absolution](https://github.com/Ledger-Donjon/absolution) generates the
+Builds [libFuzzer](https://llvm.org/docs/LibFuzzer.html) targets, and optionally
+[KLEE](https://klee-se.org/) symbolic targets, for embedded apps built on top of
+the SDK. [Absolution](https://github.com/Ledger-Donjon/absolution) generates the
 model of the app's global state; an app describes its targets and commands in a
 `fuzz-manifest.toml`.
 
@@ -349,7 +350,7 @@ in `fuzzing/doc/` (Doxygen).
 | `harness/wraps.cmake`               | `LEDGER_FUZZ_WRAPS`: SDK symbols the mocks replace with `-Wl,--wrap`.     |
 | `harness/EmitPrefixSize.cmake`      | Build-time script compiling Absolution's state-prefix size into a fuzzer. |
 | `harness/gen_coverage.sh`           | Turns the LLVM profiles into `coverage.info` / `coverage.xml` and HTML.  |
-| `presets/LedgerHarnessPresets.json` | `fuzz` configure, build and test presets.                                |
+| `presets/LedgerHarnessPresets.json` | `fuzz` and `fuzz-sym` configure, build and test presets.                 |
 
 ### 3.2. Requirements
 
@@ -357,7 +358,8 @@ in `fuzzing/doc/` (Doxygen).
 - clang with libFuzzer, and `ld.lld` (fuzzers link with `-fuse-ld=lld`)
 - `llvm-profdata` / `llvm-cov` of the compiler's major version, for coverage
 - Python >= 3.11 (manifest, seed and self-test scripts)
-- Optionally `lcov_cobertura` for `coverage.xml`
+- Optionally `lcov_cobertura` for `coverage.xml`, and KLEE with its matching
+  clang/llvm for `fuzz-sym`
 
 ### 3.3. Quick start
 
@@ -441,20 +443,23 @@ For each manifest target `<t>` it creates:
   APDUs per input on the SDK harness;
 - `<t>_hostmem`: the same with `lib_alloc` on host `malloc`, so ASan sees each
   chunk (session targets, `LEDGER_FUZZ_HOSTMEM`);
-- `<t>_seeds`: the seed corpus, in `_ledger_harness/<t>/seeds/` under the build dir.
+- `<t>_seeds`: the seed corpus, in `_ledger_harness/<t>/seeds/` under the build dir;
+- `sym_<t>` and `sym_<t>_klee`: the KLEE bitcode and its run (`LEDGER_SYM`,
+  targets with `symbolic = true`).
 
 #### `ledger_harness_add_fuzz_target(NAME … SOURCES … [HARNESS …] [SEQUENCE] [HOSTMEM])`
 
 One fuzzer without a manifest: a wrapper over Absolution's
 `absolution_add_fuzzer()` that links `secure_sdk` and applies the SDK wraps and
-zero lists.
+zero lists. `ledger_harness_add_sym_target()` is its KLEE counterpart.
 
 #### Helpers
 
 - `ledger_harness_collect_include_dirs(<out> <root>...)`: every directory
   holding a header under the roots.
 - `ledger_harness_bootstrap_file(<path> <content>)`: writes a file if missing.
-- `ledger_harness_harden_fuzz_target(<target>)`: the SDK wraps for targets made
+- `ledger_harness_harden_fuzz_target(<target>)` /
+  `ledger_harness_harden_sym_target(<target>)`: the SDK wraps for targets made
   with Absolution's functions directly, as `fuzzing/sdk-fuzz/` does.
 
 ### 3.5. Tests and coverage
@@ -483,6 +488,7 @@ manifest's `[coverage].exclude_regexes` are left out.
 | Preset     | Configuration                                                                    |
 | ---------- | -------------------------------------------------------------------------------- |
 | `fuzz`     | clang, Ninja, `RelWithDebInfo`, ASan + UBSan, coverage, `flex`, in `build/fuzz/` |
+| `fuzz-sym` | `fuzz` plus `LEDGER_SYM=ON`; reads `LEDGER_SYM_TOOLCHAIN_BIN` from the environment |
 
 | Variable                           | Default                  | Meaning                                                  |
 | ---------------------------------- | ------------------------ | -------------------------------------------------------- |
@@ -495,6 +501,16 @@ manifest's `[coverage].exclude_regexes` are left out.
 | `LEDGER_FUZZ_APP_UBSAN_IGNORELIST` | unset                    | App UBSan ignorelist; set before `ledger_harness_init()` |
 | `LEDGER_FUZZ_ABSOLUTION_VERSION`   | pinned release           | Absolution release to fetch                              |
 | `LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR` | unset                    | Local Absolution install (variable or environment)       |
+| `LEDGER_SYM`                       | `OFF`                    | Also build `sym_<t>` for `symbolic = true` targets       |
+| `LEDGER_SYM_TOOLCHAIN_BIN`         | unset                    | clang/llvm bin dir matching KLEE (LLVM 13 for KLEE 3.x)  |
+| `LEDGER_SYM_KLEE_COMMAND`          | `klee`                   | KLEE launcher, e.g. `snap run klee`                      |
+| `LEDGER_SYM_MAX_TIME`              | `300`                    | KLEE `--max-time` of `sym_<t>_klee`, in seconds          |
+| `LEDGER_SYM_KLEE_ARGS`             | unset                    | KLEE flags replacing `LEDGER_SYM_KLEE_DEFAULT_ARGS`      |
+| `LEDGER_SYM_SEED_DIR`              | unset                    | KLEE seeds, `<dir>/<t>/*.ktest`, passed as `--seed-dir`  |
+| `LEDGER_SYM_SEED_TIME`             | unset                    | KLEE `--seed-time` in seconds; unset: every seed runs    |
+| `LEDGER_SYM_SEED_MASKS`            | `OFF`                    | Seeded sequence targets: only the bytes each seed's `fuzz_sym_mask` names are symbolic |
+| `LEDGER_SYM_JOBS`                  | `1`                      | Seeded runs: KLEE processes side by side, job k on `<dir>/<t>/<k>`, each with 8000 MB / jobs of `--max-memory` |
+| `LEDGER_SYM_SEED_SLICE`            | `0`                      | Seeded runs: seconds each seed runs alone in its own KLEE process, one after another in its job; `0`: a job runs its seeds side by side (`sym-campaign.sh` passes `60` with taint aims) |
 
 ### 3.7. Migrating from `LedgerAppFuzz.cmake`
 

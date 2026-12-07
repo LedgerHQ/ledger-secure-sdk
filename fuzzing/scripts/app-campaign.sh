@@ -26,7 +26,7 @@ source "${SCRIPT_DIR}/app-location.sh"
 use_app_location "${_CLI_APP_DIR}" "${_CLI_FUZZ_SUBDIR}" || exit 1
 
 source "${SCRIPT_DIR}/app-common.sh"
-# replay + llvm-cov live here.
+# replay + llvm-cov live here, shared with sym-campaign.sh (KLEE).
 source "${SCRIPT_DIR}/replay-coverage.sh"
 
 CAMPAIGN_TARGETS=()

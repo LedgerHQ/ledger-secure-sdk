@@ -174,6 +174,10 @@ above are written DER-style on the wire (`0x81 tag`), as `lib_tlv` reads them.
 All three numbers are bytes, so a value longer than 255 bytes cannot be
 described: cap the entry at 255, and let seeds carry the longer values.
 
+`nested` (default `[]`) lists the tags of `tags` whose value is itself a TLV,
+such as an envelope around a per-type payload. KLEE's value windows keep the
+framing of those values concrete too (@ref fuzzing_run_sym).
+
 @subsection man_sequence_targets Sequence [[targets]] keys
 
 | Key | Default | Meaning |
@@ -182,6 +186,22 @@ described: cap the entry at 255, and let seeds carry the longer values.
 | `must_reach`  | `[]` | Functions the seed corpus must reach; `selftest.py` fails the build's ctest otherwise |
 | `setup`       | `[]` | Hex APDUs sent before every input's steps (an app that needs a command to unlock the others) |
 | `tail_budget` | `1024 + header_len` | Harness input bytes the campaign offers after the prefix |
+
+@subsection man_symbolic [[targets]] symbolic execution
+
+A target with `symbolic = true` also gets a `sym_<fuzzer>` KLEE target when the
+build sets `LEDGER_SYM=ON`.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `symbolic`       | `true` for sequence targets | Build and run the KLEE target |
+| `sym_input_size` | the target's `tail_budget` (1024 + app header for sequence targets) | Symbolic harness bytes after the Absolution prefix: by default the same bytes libFuzzer mutates |
+| `sym_conv_files` | `[]` | App source basenames that also abort on a silent integer truncation or sign change (`-fsanitize=implicit-integer-truncation,implicit-integer-sign-change`) |
+
+Every app file already aborts on undefined behaviour under KLEE. A narrowing
+conversion is defined behaviour, often intended, so `sym_conv_files` is opt-in
+per file: list the parsers of host data, where a length or offset silently
+losing its high bits is a bug, and leave formatting and UI code out.
 
 @subsection man_coverage [coverage]
 
