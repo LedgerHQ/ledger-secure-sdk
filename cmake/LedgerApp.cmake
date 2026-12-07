@@ -123,11 +123,9 @@ function(_ledger_app)
         return()
     endif()
 
-    foreach(_arg CURVES PATHS)
-        if(NOT ARG_${_arg})
-            message(FATAL_ERROR "ledger_app: ${_arg} is required")
-        endif()
-    endforeach()
+    if(NOT ARG_CURVES)
+        message(FATAL_ERROR "ledger_app: CURVES is required")
+    endif()
 
     target_link_libraries(app PUBLIC ledger::sdk)
 
