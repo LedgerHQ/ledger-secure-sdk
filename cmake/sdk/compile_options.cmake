@@ -32,6 +32,8 @@ target_compile_options(ledger_compile_options INTERFACE
     $<$<COMPILE_LANGUAGE:C>:-momit-leaf-frame-pointer>
     # jump tables would emit invalid PIC accesses
     $<$<COMPILE_LANGUAGE:C>:-fno-jump-tables>
+    # make __FILE__ relative to the application directory
+    $<$<COMPILE_LANGUAGE:C>:-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=>
 )
 
 target_compile_options(ledger_compile_options INTERFACE
