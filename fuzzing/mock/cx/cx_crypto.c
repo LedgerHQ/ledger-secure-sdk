@@ -1,8 +1,8 @@
 /* Crypto and personalization mocks.
- * fuzz_mock_crypto_fail toggles selected success and failure paths.
+ * fuzz_env.crypto_fail (see fuzz_env.h) toggles selected success and failure paths.
  *
  * The four signing/keygen entry points are reached through -Wl,--wrap (see
- * ledger_fuzz_harden_target), hence the __wrap_ prefixes: a wrap is explicit and
+ * ledger_harness_harden_fuzz_target), hence the __wrap_ prefixes: a wrap is explicit and
  * order-independent, where a second definition would depend on link order.
  */
 
@@ -11,9 +11,8 @@
 
 #include "cx.h"
 #include "os.h"
-
-/* Absolution discovers this BSS global; apps can override it in domain-overrides.txt. */
-uint8_t fuzz_mock_crypto_fail;
+#include "fuzz_env.h"
+#include "fuzz_oracle.h"
 
 bolos_err_t os_perso_get_master_key_identifier(uint8_t *identifier, size_t identifier_length)
 {
@@ -51,6 +50,16 @@ void os_perso_derive_node_bip32(cx_curve_t          curve __attribute__((unused)
     }
     if (chain != NULL) {
         memset(chain, 0, 32);
+    }
+}
+
+void os_perso_derive_eip2333(cx_curve_t          curve __attribute__((unused)),
+                             const unsigned int *path __attribute__((unused)),
+                             unsigned int        pathLength __attribute__((unused)),
+                             unsigned char      *privateKey)
+{
+    if (privateKey != NULL) {
+        memset(privateKey, 0x42, 32);
     }
 }
 
@@ -93,7 +102,7 @@ cx_err_t __wrap_bip32_derive_with_seed_init_privkey_256(unsigned int derivation_
                                                         unsigned char *seed __attribute__((unused)),
                                                         size_t seed_len __attribute__((unused)))
 {
-    if (fuzz_mock_crypto_fail) {
+    if (fuzz_env_crypto_fails()) {
         return CX_INTERNAL_ERROR;
     }
     if (privkey != NULL) {
@@ -143,13 +152,14 @@ cx_err_t cx_ecpoint_export(const cx_ecpoint_t *p __attribute__((unused)),
 cx_err_t __wrap_cx_ecdsa_sign_no_throw(const cx_ecfp_private_key_t *key __attribute__((unused)),
                                        uint32_t                     mode __attribute__((unused)),
                                        cx_md_t                      hashID __attribute__((unused)),
-                                       const uint8_t               *hash __attribute__((unused)),
-                                       size_t    hash_len __attribute__((unused)),
-                                       uint8_t  *sig,
-                                       size_t   *sig_len,
-                                       uint32_t *info)
+                                       const uint8_t               *hash,
+                                       size_t                       hash_len,
+                                       uint8_t                     *sig,
+                                       size_t                      *sig_len,
+                                       uint32_t                    *info)
 {
-    if (fuzz_mock_crypto_fail) {
+    fuzz_oracle_signature(hash, hash_len);
+    if (fuzz_env_sign_fails()) {
         return CX_INTERNAL_ERROR;
     }
     static const uint8_t dummy_der[]
@@ -176,11 +186,15 @@ cx_err_t __wrap_cx_ecdsa_sign_no_throw(const cx_ecfp_private_key_t *key __attrib
 cx_err_t __wrap_cx_ecschnorr_sign_no_throw(const cx_ecfp_private_key_t *key __attribute__((unused)),
                                            uint32_t       mode __attribute__((unused)),
                                            cx_md_t        hashID __attribute__((unused)),
-                                           const uint8_t *msg __attribute__((unused)),
-                                           size_t         msg_len __attribute__((unused)),
+                                           const uint8_t *msg,
+                                           size_t         msg_len,
                                            uint8_t       *sig,
                                            size_t        *sig_len)
 {
+    fuzz_oracle_signature(msg, msg_len);
+    if (fuzz_env_sign_fails()) {
+        return CX_INTERNAL_ERROR;
+    }
     if (sig != NULL && sig_len != NULL && *sig_len >= 64) {
         memset(sig, 0x42, 64);
         *sig_len = 64;

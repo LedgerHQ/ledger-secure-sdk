@@ -30,8 +30,7 @@ size_t fuzz_prefix_size(void)
     return fuzz_absolution_prefix_size;
 }
 
-/** @brief Mutate one bounded window of the sampled prefix, keeping state coherent. */
-static void fuzz_mutate_prefix_window(uint8_t *data, size_t prefix_size, unsigned int pick)
+void fuzz_mutate_prefix(uint8_t *data, size_t prefix_size, unsigned int pick)
 {
     if (prefix_size == 0) {
         return;
@@ -99,12 +98,12 @@ size_t fuzz_custom_mutator(uint8_t *data, size_t size, size_t max_size, unsigned
             fuzz_mutate_ctrl(input);
         }
         else {
-            fuzz_mutate_prefix_window(data, prefix_size, seed >> 8);
+            fuzz_mutate_prefix(data, prefix_size, seed >> 8);
         }
     }
     else {
         if ((seed & FUZZ_MUT_RAW_PREFIX_MASK) == 0) {
-            fuzz_mutate_prefix_window(data, prefix_size, seed >> 2);
+            fuzz_mutate_prefix(data, prefix_size, seed >> 2);
         }
         input_size = LLVMFuzzerMutate(input, input_size, max_size - prefix_size);
     }

@@ -1,84 +1,101 @@
 /* NBGL use-case mocks.
- * fuzz_mock_nbgl_reject controls approve/reject callback paths.
+ * fuzz_env.ui_reject (see fuzz_env.h) controls approve/reject callback paths.
+ * Reviews report to the signing oracles (fuzz_oracle.h) before they answer.
  */
 
 #include "nbgl_use_case.h"
 #include <stdint.h>
 
-uint8_t fuzz_mock_nbgl_reject;
+#include "fuzz_env.h"
+#include "fuzz_oracle.h"
 
 static inline bool _nbgl_approve(void)
 {
-    return fuzz_mock_nbgl_reject == 0;
+    return fuzz_env.ui_reject == 0;
 }
 
-void nbgl_useCaseReview(nbgl_operationType_t              operationType __attribute__((unused)),
-                        const nbgl_contentTagValueList_t *tagValueList __attribute__((unused)),
+/* The operation a streaming review started with, for its later steps. */
+static nbgl_operationType_t fuzz_stream_op;
+
+static bool _nbgl_review(nbgl_operationType_t              op,
+                         const nbgl_contentTagValueList_t *pairs,
+                         bool                              grants)
+{
+    const fuzz_review_t review
+        = {.op = op, .pairs = pairs, .approve = _nbgl_approve(), .grants = grants};
+    fuzz_oracle_review(&review);
+    return review.approve;
+}
+
+void nbgl_useCaseReview(nbgl_operationType_t              operationType,
+                        const nbgl_contentTagValueList_t *tagValueList,
                         const nbgl_icon_details_t        *icon __attribute__((unused)),
                         const char                       *reviewTitle __attribute__((unused)),
                         const char                       *reviewSubTitle __attribute__((unused)),
                         const char                       *finishTitle __attribute__((unused)),
                         nbgl_choiceCallback_t             choiceCallback)
 {
+    const bool approve = _nbgl_review(operationType, tagValueList, true);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseReviewBlindSigning(nbgl_operationType_t operationType __attribute__((unused)),
-                                    const nbgl_contentTagValueList_t *tagValueList
-                                    __attribute__((unused)),
-                                    const nbgl_icon_details_t *icon __attribute__((unused)),
-                                    const char                *reviewTitle __attribute__((unused)),
+void nbgl_useCaseReviewBlindSigning(nbgl_operationType_t              operationType,
+                                    const nbgl_contentTagValueList_t *tagValueList,
+                                    const nbgl_icon_details_t        *icon __attribute__((unused)),
+                                    const char           *reviewTitle __attribute__((unused)),
                                     const char           *reviewSubTitle __attribute__((unused)),
                                     const char           *finishTitle __attribute__((unused)),
                                     const nbgl_tipBox_t  *tipBox __attribute__((unused)),
                                     nbgl_choiceCallback_t choiceCallback)
 {
+    const bool approve = _nbgl_review(operationType, tagValueList, true);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseAdvancedReview(nbgl_operationType_t operationType __attribute__((unused)),
-                                const nbgl_contentTagValueList_t *tagValueList
-                                __attribute__((unused)),
-                                const nbgl_icon_details_t *icon __attribute__((unused)),
-                                const char                *reviewTitle __attribute__((unused)),
-                                const char                *reviewSubTitle __attribute__((unused)),
-                                const char                *finishTitle __attribute__((unused)),
-                                const nbgl_tipBox_t       *tipBox __attribute__((unused)),
-                                const nbgl_warning_t      *warning __attribute__((unused)),
-                                nbgl_choiceCallback_t      choiceCallback)
+void nbgl_useCaseAdvancedReview(nbgl_operationType_t              operationType,
+                                const nbgl_contentTagValueList_t *tagValueList,
+                                const nbgl_icon_details_t        *icon __attribute__((unused)),
+                                const char           *reviewTitle __attribute__((unused)),
+                                const char           *reviewSubTitle __attribute__((unused)),
+                                const char           *finishTitle __attribute__((unused)),
+                                const nbgl_tipBox_t  *tipBox __attribute__((unused)),
+                                const nbgl_warning_t *warning __attribute__((unused)),
+                                nbgl_choiceCallback_t choiceCallback)
 {
+    const bool approve = _nbgl_review(operationType, tagValueList, true);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseReviewLight(nbgl_operationType_t operationType __attribute__((unused)),
-                             const nbgl_contentTagValueList_t *tagValueList __attribute__((unused)),
+void nbgl_useCaseReviewLight(nbgl_operationType_t              operationType,
+                             const nbgl_contentTagValueList_t *tagValueList,
                              const nbgl_icon_details_t        *icon __attribute__((unused)),
                              const char                       *reviewTitle __attribute__((unused)),
                              const char           *reviewSubTitle __attribute__((unused)),
                              const char           *finishTitle __attribute__((unused)),
                              nbgl_choiceCallback_t choiceCallback)
 {
+    const bool approve = _nbgl_review(operationType, tagValueList, true);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
 void nbgl_useCaseAddressReview(const char                       *address __attribute__((unused)),
-                               const nbgl_contentTagValueList_t *additionalTagValueList
-                               __attribute__((unused)),
-                               const nbgl_icon_details_t *icon __attribute__((unused)),
-                               const char                *reviewTitle __attribute__((unused)),
-                               const char                *reviewSubTitle __attribute__((unused)),
-                               nbgl_choiceCallback_t      choiceCallback)
+                               const nbgl_contentTagValueList_t *additionalTagValueList,
+                               const nbgl_icon_details_t        *icon __attribute__((unused)),
+                               const char           *reviewTitle __attribute__((unused)),
+                               const char           *reviewSubTitle __attribute__((unused)),
+                               nbgl_choiceCallback_t choiceCallback)
 {
+    const bool approve = _nbgl_review(TYPE_OPERATION, additionalTagValueList, false);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
@@ -124,19 +141,20 @@ void nbgl_useCaseAdvancedChoiceWithDetails(const nbgl_icon_details_t *centerIcon
     }
 }
 
-void nbgl_useCaseReviewStreamingStart(nbgl_operationType_t operationType __attribute__((unused)),
+void nbgl_useCaseReviewStreamingStart(nbgl_operationType_t       operationType,
                                       const nbgl_icon_details_t *icon __attribute__((unused)),
                                       const char           *reviewTitle __attribute__((unused)),
                                       const char           *reviewSubTitle __attribute__((unused)),
                                       nbgl_choiceCallback_t choiceCallback)
 {
+    fuzz_stream_op     = operationType;
+    const bool approve = _nbgl_review(operationType, NULL, false);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseReviewStreamingBlindSigningStart(nbgl_operationType_t operationType
-                                                  __attribute__((unused)),
+void nbgl_useCaseReviewStreamingBlindSigningStart(nbgl_operationType_t       operationType,
                                                   const nbgl_icon_details_t *icon
                                                   __attribute__((unused)),
                                                   const char *reviewTitle __attribute__((unused)),
@@ -144,13 +162,14 @@ void nbgl_useCaseReviewStreamingBlindSigningStart(nbgl_operationType_t operation
                                                   __attribute__((unused)),
                                                   nbgl_choiceCallback_t choiceCallback)
 {
+    fuzz_stream_op     = operationType;
+    const bool approve = _nbgl_review(operationType, NULL, false);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseAdvancedReviewStreamingStart(nbgl_operationType_t operationType
-                                              __attribute__((unused)),
+void nbgl_useCaseAdvancedReviewStreamingStart(nbgl_operationType_t       operationType,
                                               const nbgl_icon_details_t *icon
                                               __attribute__((unused)),
                                               const char *reviewTitle __attribute__((unused)),
@@ -158,41 +177,45 @@ void nbgl_useCaseAdvancedReviewStreamingStart(nbgl_operationType_t operationType
                                               const nbgl_warning_t *warning __attribute__((unused)),
                                               nbgl_choiceCallback_t choiceCallback)
 {
+    fuzz_stream_op     = operationType;
+    const bool approve = _nbgl_review(operationType, NULL, false);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseReviewStreamingContinueExt(const nbgl_contentTagValueList_t *tagValueList
-                                            __attribute__((unused)),
-                                            nbgl_choiceCallback_t choiceCallback,
+void nbgl_useCaseReviewStreamingContinueExt(const nbgl_contentTagValueList_t *tagValueList,
+                                            nbgl_choiceCallback_t             choiceCallback,
                                             nbgl_callback_t skipCallback __attribute__((unused)))
 {
+    const bool approve = _nbgl_review(fuzz_stream_op, tagValueList, false);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseReviewStreamingContinue(const nbgl_contentTagValueList_t *tagValueList
-                                         __attribute__((unused)),
-                                         nbgl_choiceCallback_t choiceCallback)
+void nbgl_useCaseReviewStreamingContinue(const nbgl_contentTagValueList_t *tagValueList,
+                                         nbgl_choiceCallback_t             choiceCallback)
 {
+    const bool approve = _nbgl_review(fuzz_stream_op, tagValueList, false);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
 void nbgl_useCaseReviewStreamingFinish(const char           *finishTitle __attribute__((unused)),
                                        nbgl_choiceCallback_t choiceCallback)
 {
+    const bool approve = _nbgl_review(fuzz_stream_op, NULL, true);
     if (choiceCallback) {
-        choiceCallback(_nbgl_approve());
+        choiceCallback(approve);
     }
 }
 
-void nbgl_useCaseReviewStatus(nbgl_reviewStatusType_t reviewStatusType __attribute__((unused)),
+void nbgl_useCaseReviewStatus(nbgl_reviewStatusType_t reviewStatusType,
                               nbgl_callback_t         quitCallback __attribute__((unused)))
 {
+    fuzz_oracle_review_status(reviewStatusType);
 }
 
 void nbgl_useCaseHomeAndSettings(const char                *appName __attribute__((unused)),
@@ -233,6 +256,13 @@ void nbgl_useCaseGenericSettings(const char                   *appName __attribu
 void nbgl_useCaseStatus(const char     *message __attribute__((unused)),
                         bool            isSuccess __attribute__((unused)),
                         nbgl_callback_t quitCallback __attribute__((unused)))
+{
+}
+
+void nbgl_useCaseStatusWithDescription(const char     *message __attribute__((unused)),
+                                       const char     *description __attribute__((unused)),
+                                       bool            isSuccess __attribute__((unused)),
+                                       nbgl_callback_t quitCallback __attribute__((unused)))
 {
 }
 
@@ -283,36 +313,36 @@ void nbgl_useCaseReviewStart(const nbgl_icon_details_t *icon __attribute__((unus
     }
 }
 
-void nbgl_useCaseStaticReview(const nbgl_contentTagValueList_t *tagValueList
-                              __attribute__((unused)),
+void nbgl_useCaseStaticReview(const nbgl_contentTagValueList_t *tagValueList,
                               const nbgl_pageInfoLongPress_t *infoLongPress __attribute__((unused)),
                               const char                     *rejectText __attribute__((unused)),
                               nbgl_choiceCallback_t           callback)
 {
+    const bool approve = _nbgl_review(TYPE_OPERATION, tagValueList, true);
     if (callback) {
-        callback(_nbgl_approve());
+        callback(approve);
     }
 }
 
-void nbgl_useCaseStaticReviewLight(const nbgl_contentTagValueList_t *tagValueList
-                                   __attribute__((unused)),
-                                   const nbgl_pageInfoLongPress_t *infoLongPress
+void nbgl_useCaseStaticReviewLight(const nbgl_contentTagValueList_t *tagValueList,
+                                   const nbgl_pageInfoLongPress_t   *infoLongPress
                                    __attribute__((unused)),
                                    const char           *rejectText __attribute__((unused)),
                                    nbgl_choiceCallback_t callback)
 {
+    const bool approve = _nbgl_review(TYPE_OPERATION, tagValueList, true);
     if (callback) {
-        callback(_nbgl_approve());
+        callback(approve);
     }
 }
 
 void nbgl_useCaseAddressConfirmationExt(const char           *address __attribute__((unused)),
                                         nbgl_choiceCallback_t callback,
-                                        const nbgl_contentTagValueList_t *tagValueList
-                                        __attribute__((unused)))
+                                        const nbgl_contentTagValueList_t *tagValueList)
 {
+    const bool approve = _nbgl_review(TYPE_OPERATION, tagValueList, false);
     if (callback) {
-        callback(_nbgl_approve());
+        callback(approve);
     }
 }
 

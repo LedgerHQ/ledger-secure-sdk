@@ -1,9 +1,63 @@
 /** @page fuzzing_harness The harness
 
-`harness/fuzz_dispatcher.c` connects your app to the framework. It declares the
-commands the fuzzer may synthesise and adapts them to your real dispatcher. The
-SDK header `fuzz_harness.h` provides the standard body, the lane and command
-selection, and the custom mutator; a typical harness is short.
+The harness connects your app to the framework. There are two kinds:
+
+- a **sequence target** (`harness/fuzz_app.c`) fuzzes the whole app: one input
+  is a session of APDUs, the SDK owns the loop and the commands come from the
+  manifest (@ref har_sequence). This is the shape to start with.
+- a **library target** (`harness/fuzz_dispatcher.c`, the rest of this page)
+  sends one APDU, or calls a parser directly, from a command table in C.
+
+@section har_sequence Sequence targets (fuzz_sequence.h)
+
+The manifest's `[[commands]]` (@ref man_commands) become the generated
+`fuzz_cmd_table`; `fuzz_sequence.c` decodes each input into an env and up to 32
+steps, builds each step's APDU, splits chunked bodies into 255-byte APDUs, and
+calls the app once per APDU. Per input, in order:
+
+1. the signing oracles are armed (@ref mck_oracles);
+2. `fuzz_app_reset()`;
+3. `fuzz_settings_apply(&fuzz_env)`, if the app defines it;
+4. the manifest's `setup` APDUs, then the input's steps, each through
+   `app_handle()`;
+5. `fuzz_app_cleanup()`, if the app defines it.
+
+| Symbol | Required | Purpose |
+|--------|----------|---------|
+| `uint16_t app_handle(const fuzz_step_t *step)` | yes | Run `step->cmd` through the production dispatcher; return the status word sent |
+| `void fuzz_app_reset(void)` | yes | Bring the app to its boot state before each input |
+| `void fuzz_settings_apply(const fuzz_env_t *env)` | no | Map the env settings bits onto the app's settings storage |
+| `void fuzz_app_cleanup(void)` | no | Per-input teardown (free allocations) |
+
+A dispatcher that returns the status word makes `app_handle()` one line. Many
+return `io_send_sw()`'s byte count instead, or nothing useful when a review
+callback sent the reply. They return `fuzz_io_last_sw()`: the status word of
+the last response sent during this APDU (`SWO_NO_RESPONSE` if none), recorded
+by the framework's transmit mock and reset before each APDU. app-hyperliquid's
+contract, without its oracle hooks:
+
+@code{.c}
+#include "fuzz_sequence.h"
+#include "dispatcher.h"
+#include "hl_context.h"
+
+void fuzz_app_reset(void) { ctx_reset(); }
+
+uint16_t app_handle(const fuzz_step_t *step) {
+    (void) apdu_dispatcher(&step->cmd);
+    return fuzz_io_last_sw();
+}
+@endcode
+
+The status word is what the step trace prints (`FUZZ_TRACE=1`) and what
+`selftest.py` reads to check that every seed is accepted, so returning a byte
+count instead makes every step look rejected.
+
+File-local app state cannot be reset from the harness; list it in
+`invariants/zero-symbols.txt` (`g_ctx@hl_context.c`) and it is held at zero,
+the boot state, at the start of every input. Harness globals are not part of
+the prefix, so they need no entry. The rest of this page is about library
+targets.
 
 @section har_pattern Standard pattern
 

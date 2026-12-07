@@ -11,6 +11,7 @@ in sync (see [Conventions](#conventions)).
 | ------------------ | ---------------- | ----------------------------------------- |
 | [Unit-Test framework](#1-unit-test-framework-ledgerut) | `LedgerUT.cmake` | Unity/CMock unit tests for the SDK and SDK-based apps |
 | [App build](#2-app-build-ledgerapp) | `LedgerApp.cmake` | `app` library and device binary of an SDK-based app |
+| [Fuzzing harness](#3-fuzzing-harness-ledgerharness) | `LedgerHarness.cmake` | libFuzzer targets for SDK-based apps |
 
 ---
 
@@ -320,6 +321,200 @@ time is the same.
 
 ---
 
+## 3. Fuzzing harness (`LedgerHarness`)
+
+Builds [libFuzzer](https://llvm.org/docs/LibFuzzer.html) targets for embedded
+apps built on top of the SDK. [Absolution](https://github.com/Ledger-Donjon/absolution) generates the
+model of the app's global state; an app describes its targets and commands in a
+`fuzz-manifest.toml`.
+
+It takes care of:
+
+- fetching Absolution (pinned release) and adding the SDK fuzz libraries
+  (mocks, instrumented SDK sources),
+- generating command tables, dictionaries and a seed corpus from the manifest,
+- compiling fuzzers with the SDK defines and the sanitizers,
+- registering seed replays and self-tests with CTest,
+- producing an LCOV/Cobertura coverage report, like `LedgerUT`.
+
+The fuzz framework itself (manifest, harness, mocks, campaigns) is documented
+in `fuzzing/doc/` (Doxygen).
+
+### 3.1. Files
+
+| File                                | Role                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| `LedgerHarness.cmake`               | Entry point. Defines the options and the public functions.               |
+| `harness/absolution.cmake`          | Absolution release pin and resolution (download or local install).       |
+| `harness/wraps.cmake`               | `LEDGER_FUZZ_WRAPS`: SDK symbols the mocks replace with `-Wl,--wrap`.     |
+| `harness/EmitPrefixSize.cmake`      | Build-time script compiling Absolution's state-prefix size into a fuzzer. |
+| `harness/gen_coverage.sh`           | Turns the LLVM profiles into `coverage.info` / `coverage.xml` and HTML.  |
+| `presets/LedgerHarnessPresets.json` | `fuzz` configure, build and test presets.                                |
+
+### 3.2. Requirements
+
+- CMake >= 3.28 with the presets (3.20 without), Ninja
+- clang with libFuzzer, and `ld.lld` (fuzzers link with `-fuse-ld=lld`)
+- `llvm-profdata` / `llvm-cov` of the compiler's major version, for coverage
+- Python >= 3.11 (manifest, seed and self-test scripts)
+- Optionally `lcov_cobertura` for `coverage.xml`
+
+### 3.3. Quick start
+
+Create a `CMakeLists.txt` for your app's fuzzers (e.g. in `tests/fuzzing/`):
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(my_app_fuzzers LANGUAGES C)
+
+# App root: `make list-defines` runs there.
+get_filename_component(APP_BUILD_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
+
+include(${BOLOS_SDK}/cmake/LedgerHarness.cmake)
+ledger_harness_init()
+
+file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS
+    ${APP_BUILD_PATH}/src/*.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/mock/*.c)
+list(REMOVE_ITEM APP_SOURCES ${APP_BUILD_PATH}/src/main.c)  # libFuzzer owns main()
+ledger_harness_collect_include_dirs(APP_INCLUDE_DIRS ${APP_BUILD_PATH}/src)
+
+ledger_harness_add_app(
+    MANIFEST            ${CMAKE_CURRENT_SOURCE_DIR}/fuzz-manifest.toml
+    SOURCES             ${APP_SOURCES}
+    INCLUDE_DIRECTORIES ${APP_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/mock
+    COMPILE_DEFINITIONS FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION=1)
+```
+
+and a `CMakePresets.json` next to it:
+
+```json
+{
+  "version": 7,
+  "include": ["$penv{BOLOS_SDK}/cmake/presets/LedgerHarnessPresets.json"]
+}
+```
+
+Then configure, build, run and report:
+
+```bash
+export BOLOS_SDK=/path/to/ledger-secure-sdk
+cmake --preset fuzz
+cmake --build --preset fuzz
+ctest --preset fuzz
+cmake --build --preset fuzz --target generate_coverage
+```
+
+The fuzzers land in `build/fuzz/`; `./build/fuzz/fuzz_app corpus/` starts a
+campaign. Without presets: `cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang
+-DBOLOS_SDK=$BOLOS_SDK`.
+
+`BUILD_FUZZERS` plays the role of `BUILD_UNIT_TESTS`: `ledger_harness_add_app()`
+does nothing when it is `OFF`.
+
+### 3.4. Public API
+
+#### `ledger_harness_init()`
+
+Call once after `project()`. It:
+
+- enables CTest (`enable_testing()`),
+- defaults `CMAKE_BUILD_TYPE` to `RelWithDebInfo`,
+- resolves Absolution (pinned release, or `LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR`),
+- adds the SDK fuzz libraries as the `secure_sdk` target, with the app's
+  defines (`make list-defines` in `APP_BUILD_PATH`).
+
+#### `ledger_harness_add_app(MANIFEST … SOURCES … INCLUDE_DIRECTORIES … COMPILE_DEFINITIONS …)`
+
+Builds every target of the manifest and registers it with CTest.
+
+| Argument              | Required | Meaning                                                        |
+| --------------------- | -------- | -------------------------------------------------------------- |
+| `MANIFEST`            | no       | Fuzz manifest. Defaults to `fuzz-manifest.toml` next to the caller. |
+| `SOURCES`             | yes      | App and mock sources; Absolution models their globals.         |
+| `INCLUDE_DIRECTORIES` | no       | Include directories.                                           |
+| `COMPILE_DEFINITIONS` | no       | App-specific defines (SDK defines come with `secure_sdk`).     |
+
+For each manifest target `<t>` it creates:
+
+- `<t>`: the fuzzer. Targets whose manifest has `[[commands]]` run a session of
+  APDUs per input on the SDK harness;
+- `<t>_hostmem`: the same with `lib_alloc` on host `malloc`, so ASan sees each
+  chunk (session targets, `LEDGER_FUZZ_HOSTMEM`);
+- `<t>_seeds`: the seed corpus, in `_ledger_harness/<t>/seeds/` under the build dir.
+
+#### `ledger_harness_add_fuzz_target(NAME … SOURCES … [HARNESS …] [SEQUENCE] [HOSTMEM])`
+
+One fuzzer without a manifest: a wrapper over Absolution's
+`absolution_add_fuzzer()` that links `secure_sdk` and applies the SDK wraps and
+zero lists.
+
+#### Helpers
+
+- `ledger_harness_collect_include_dirs(<out> <root>...)`: every directory
+  holding a header under the roots.
+- `ledger_harness_bootstrap_file(<path> <content>)`: writes a file if missing.
+- `ledger_harness_harden_fuzz_target(<target>)`: the SDK wraps for targets made
+  with Absolution's functions directly, as `fuzzing/sdk-fuzz/` does.
+
+### 3.5. Tests and coverage
+
+For each target, `ledger_harness_add_app()` registers:
+
+- `<t>_seeds` (and `<t>_hostmem_seeds`): replays the seed corpus once; a crash
+  or sanitizer report fails it,
+- `<t>_selftest` (session targets, or targets with `must_reach`):
+  `fuzzing/scripts/selftest.py` checks that every seed command reaches its
+  handler (no `6D00` / `6E00`) and that the `must_reach` functions are covered.
+
+With `FUZZ_ENABLE_SOURCE_COVERAGE` (default `ON`), the replays write LLVM
+profiles to `profraw/` in the build dir, and `generate_coverage` turns them into
+the same artifacts as the unit tests:
+
+- `coverage.info`: LCOV tracefile
+- `coverage/`: HTML report
+- `coverage.xml`: Cobertura report for CI (only if `lcov_cobertura` is installed)
+
+Only app sources are reported: the SDK, the build dir, the fuzz harness and the
+manifest's `[coverage].exclude_regexes` are left out.
+
+### 3.6. Configuration
+
+| Preset     | Configuration                                                                    |
+| ---------- | -------------------------------------------------------------------------------- |
+| `fuzz`     | clang, Ninja, `RelWithDebInfo`, ASan + UBSan, coverage, `flex`, in `build/fuzz/` |
+
+| Variable                           | Default                  | Meaning                                                  |
+| ---------------------------------- | ------------------------ | -------------------------------------------------------- |
+| `BUILD_FUZZERS`                    | `ON`                     | Build the targets of `ledger_harness_add_app()`          |
+| `APP_BUILD_PATH`                   | parent of the caller     | App root, where `make list-defines` runs                 |
+| `TARGET`                           | `$BOLOS_SDK/.target`     | `flex` or `stax`                                         |
+| `SANITIZER`                        | `address`                | `address` (with UBSan), `memory` or `undefined`          |
+| `FUZZ_ENABLE_SOURCE_COVERAGE`      | `ON`                     | LLVM source coverage, for `generate_coverage`            |
+| `LEDGER_FUZZ_HOSTMEM`              | `ON`                     | Also build `<t>_hostmem`                                 |
+| `LEDGER_FUZZ_APP_UBSAN_IGNORELIST` | unset                    | App UBSan ignorelist; set before `ledger_harness_init()` |
+| `LEDGER_FUZZ_ABSOLUTION_VERSION`   | pinned release           | Absolution release to fetch                              |
+| `LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR` | unset                    | Local Absolution install (variable or environment)       |
+
+### 3.7. Migrating from `LedgerAppFuzz.cmake`
+
+`fuzzing/cmake/LedgerAppFuzz.cmake` is deprecated and will be removed in the
+next SDK release. Until then it still builds unmigrated apps, and
+`fuzzing/scripts/cfl-build.sh` keeps their committed `invariants/*.zon` flow.
+The local scripts (`app-campaign.sh`, `replay-coverage.sh`) only support
+`LedgerHarness`. To migrate:
+
+- replace `include(.../LedgerAppFuzz.cmake)`, `ledger_fuzz_setup()` and
+  `ledger_fuzz_add_app_target()` with `include(${BOLOS_SDK}/cmake/LedgerHarness.cmake)`,
+  `ledger_harness_init()` and `ledger_harness_add_app()`,
+- delete the committed `invariants/*.zon` and gitignore them: Absolution
+  builds the model during the compile,
+- keep `invariants/zero-symbols.txt` and `invariants/domain-overrides.txt`,
+  minus the overrides of `fuzz_mock_nbgl_reject`, `fuzz_mock_crypto_fail` and
+  `fuzz_mock_pki_fail` (`fuzz_env` replaces them).
+
+---
+
 ## Conventions
 
 Guidelines for adding a new module to this directory:
@@ -327,9 +522,9 @@ Guidelines for adding a new module to this directory:
 - **One module = one entry point** (`<Name>.cmake`), the only kind of file at the
   top level of `cmake/`, included by consumers via
   `include($ENV{BOLOS_SDK}/cmake/<Name>.cmake)`.
-- Everything else goes in a subdirectory: `sdk/` for the SDK build itself, `app/`
-  and `ut/` for the internals of `LedgerApp` and `LedgerUT`, plus `presets/` and
-  `toolchains/`.
+- Everything else goes in a subdirectory: `sdk/` for the SDK build itself, `app/`,
+  `ut/` and `harness/` for the internals of `LedgerApp`, `LedgerUT` and
+  `LedgerHarness`, plus `presets/` and `toolchains/`.
 - Prefix public macros/functions with the module name (e.g. `ledger_unit_tests_*`)
   to avoid clashing in the caller's scope.
 - Document the module by adding a new top-level section here and a row in the

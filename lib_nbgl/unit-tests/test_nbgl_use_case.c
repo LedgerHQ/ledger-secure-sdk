@@ -118,15 +118,26 @@ nbgl_page_t *nbgl_pageDrawConfirmation(nbgl_layoutTouchCallback_t               
     return NULL;
 }
 
+// info pages (the status pages) are only expected when this is true
+static bool                             info_page_expected;
+static nbgl_layoutTouchCallback_t       info_callback;
+static nbgl_screenTickerConfiguration_t info_ticker;
+static nbgl_pageInfoDescription_t       info_page;
+
 nbgl_page_t *nbgl_pageDrawInfo(nbgl_layoutTouchCallback_t              onActionCallback,
                                const nbgl_screenTickerConfiguration_t *ticker,
                                const nbgl_pageInfoDescription_t       *info)
 {
-    (void) onActionCallback;
-    (void) ticker;
-    (void) info;
-    TEST_FAIL_MESSAGE("unexpected call to nbgl_pageDrawInfo");
-    return NULL;
+    if (!info_page_expected) {
+        TEST_FAIL_MESSAGE("unexpected call to nbgl_pageDrawInfo");
+    }
+    info_callback = onActionCallback;
+    memset(&info_ticker, 0, sizeof(info_ticker));
+    if (ticker != NULL) {
+        memcpy(&info_ticker, ticker, sizeof(info_ticker));
+    }
+    memcpy(&info_page, info, sizeof(info_page));
+    return (nbgl_page_t *) &page_dummy;
 }
 
 // ============================================================================
@@ -638,6 +649,8 @@ static void buildList(uint8_t maxPairsInPage, bool withCallback)
     contents.nbContents         = 1;
 }
 
+static int nb_status_quits;
+
 void setUp(void)
 {
     memset(&page_content, 0, sizeof(page_content));
@@ -657,6 +670,9 @@ void setUp(void)
     layout_top_right_icon = NULL;
     modal_pages_expected  = false;
     modal_callback        = NULL;
+    info_page_expected    = false;
+    info_callback         = NULL;
+    nb_status_quits       = 0;
     nb_choices            = 0;
     last_choice           = false;
     nb_rejects            = 0;
@@ -672,6 +688,8 @@ void setUp(void)
     nb_text_pages         = 1;
     memset(&modal_nav, 0, sizeof(modal_nav));
     memset(&modal_content, 0, sizeof(modal_content));
+    memset(&info_ticker, 0, sizeof(info_ticker));
+    memset(&info_page, 0, sizeof(info_page));
 
     memset(extensions, 0, sizeof(extensions));
     for (uint8_t i = 0; i < NB_PAIRS; i++) {
@@ -2802,6 +2820,80 @@ void test_infos_list_without_extensions_has_no_alias(void)
     TEST_ASSERT_NULL(page_content.infosList.infoExtensions);
 }
 
+// ============================================================================
+// nbgl_useCaseStatusWithDescription: status page with a description under the message
+// ============================================================================
+
+#define STATUS_MESSAGE     "Login request signed"
+#define STATUS_DESCRIPTION "example.com\nuser@example.com"
+
+static void onStatusQuit(void)
+{
+    nb_status_quits++;
+}
+
+void test_status_with_description_draws_description(void)
+{
+    info_page_expected = true;
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, STATUS_DESCRIPTION, true, onStatusQuit);
+
+    TEST_ASSERT_EQUAL_PTR(&CHECK_CIRCLE_ICON, info_page.centeredInfo.icon);
+    TEST_ASSERT_EQUAL(LARGE_CASE_INFO, info_page.centeredInfo.style);
+    TEST_ASSERT_EQUAL_STRING(STATUS_MESSAGE, info_page.centeredInfo.text1);
+    TEST_ASSERT_EQUAL_STRING(STATUS_DESCRIPTION, info_page.centeredInfo.text2);
+    TEST_ASSERT_NULL(info_page.centeredInfo.text3);
+    TEST_ASSERT_EQUAL(0, nb_status_quits);
+}
+
+// Without a description, the page must be the one of nbgl_useCaseStatus()
+void test_status_without_description_matches_legacy(void)
+{
+    info_page_expected = true;
+    nbgl_useCaseStatus(STATUS_MESSAGE, false, onStatusQuit);
+    nbgl_pageInfoDescription_t       legacy_page   = info_page;
+    nbgl_screenTickerConfiguration_t legacy_ticker = info_ticker;
+
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, NULL, false, onStatusQuit);
+
+    TEST_ASSERT_EQUAL_PTR(&DENIED_CIRCLE_ICON, info_page.centeredInfo.icon);
+    TEST_ASSERT_EQUAL_PTR(legacy_page.centeredInfo.icon, info_page.centeredInfo.icon);
+    TEST_ASSERT_EQUAL(legacy_page.centeredInfo.style, info_page.centeredInfo.style);
+    TEST_ASSERT_EQUAL_PTR(legacy_page.centeredInfo.text1, info_page.centeredInfo.text1);
+    TEST_ASSERT_NULL(legacy_page.centeredInfo.text2);
+    TEST_ASSERT_NULL(info_page.centeredInfo.text2);
+    TEST_ASSERT_EQUAL_STRING(legacy_page.tapActionText, info_page.tapActionText);
+    TEST_ASSERT_EQUAL(legacy_page.tapActionToken, info_page.tapActionToken);
+    TEST_ASSERT_EQUAL(legacy_page.tuneId, info_page.tuneId);
+    TEST_ASSERT_EQUAL_PTR(legacy_ticker.tickerCallback, info_ticker.tickerCallback);
+    TEST_ASSERT_EQUAL(legacy_ticker.tickerValue, info_ticker.tickerValue);
+    TEST_ASSERT_EQUAL(legacy_ticker.tickerIntervale, info_ticker.tickerIntervale);
+}
+
+// The status page must still close after STATUS_SCREEN_DURATION, calling the quit callback
+void test_status_with_description_ticker_calls_quit_callback(void)
+{
+    info_page_expected = true;
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, STATUS_DESCRIPTION, true, onStatusQuit);
+
+    TEST_ASSERT_EQUAL(STATUS_SCREEN_DURATION, info_ticker.tickerValue);
+    TEST_ASSERT_EQUAL(0, info_ticker.tickerIntervale);
+    TEST_ASSERT_NOT_NULL(info_ticker.tickerCallback);
+    info_ticker.tickerCallback();
+    TEST_ASSERT_EQUAL(1, nb_status_quits);
+}
+
+// A tap on the status page must still dismiss it, calling the quit callback
+void test_status_with_description_tap_calls_quit_callback(void)
+{
+    info_page_expected = true;
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, STATUS_DESCRIPTION, true, onStatusQuit);
+
+    TEST_ASSERT_NOT_NULL(info_page.tapActionText);
+    TEST_ASSERT_NOT_NULL(info_callback);
+    info_callback(info_page.tapActionToken, 0);
+    TEST_ASSERT_EQUAL(1, nb_status_quits);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -2890,5 +2982,9 @@ int main(void)
     RUN_TEST(test_infos_list_extensions_on_every_page);
     RUN_TEST(test_infos_list_extensions_on_every_page_with_callback);
     RUN_TEST(test_infos_list_without_extensions_has_no_alias);
+    RUN_TEST(test_status_with_description_draws_description);
+    RUN_TEST(test_status_without_description_matches_legacy);
+    RUN_TEST(test_status_with_description_ticker_calls_quit_callback);
+    RUN_TEST(test_status_with_description_tap_calls_quit_callback);
     return UNITY_END();
 }

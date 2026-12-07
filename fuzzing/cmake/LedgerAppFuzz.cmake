@@ -1,6 +1,14 @@
 include_guard()
 
 # LedgerAppFuzz.cmake — SDK-native CMake module for Ledger app fuzz builds.
+#
+# Deprecated: kept for one SDK release so apps that have not migrated keep
+# building in ClusterFuzzLite. New apps use cmake/LedgerHarness.cmake (see
+# cmake/USAGE.md). This module keeps its own Absolution pin and the committed
+# invariants/*.zon flow (fuzzing/scripts/invariant.py).
+message(DEPRECATION
+  "LedgerAppFuzz.cmake is deprecated and will be removed in the next SDK release. "
+  "Migrate the app to ledger_harness_add_app() from cmake/LedgerHarness.cmake.")
 
 set(LEDGER_FUZZ_DIR "${CMAKE_CURRENT_LIST_DIR}/.." CACHE PATH "SDK fuzzing root")
 
@@ -177,7 +185,7 @@ function(ledger_fuzz_harden_target target)
     COMMAND "${CMAKE_COMMAND}"
             -D "FUZZER_C=${_lf_fuzzer_c}"
             -D "OUT=${_lf_prefix_c}"
-            -P "${LEDGER_FUZZ_DIR}/cmake/EmitPrefixSize.cmake"
+            -P "${LEDGER_FUZZ_DIR}/../cmake/harness/EmitPrefixSize.cmake"
     DEPENDS "${_lf_fuzzer_c}"
     COMMENT "[ledger-fuzz] state-prefix size for ${target}"
     VERBATIM)

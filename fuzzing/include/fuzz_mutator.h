@@ -30,8 +30,11 @@
 
 extern size_t LLVMFuzzerMutate(uint8_t *data, size_t size, size_t max_size);
 
-/** @brief Where Absolution's sampled state ends (see cmake/EmitPrefixSize.cmake). */
+/** @brief Where Absolution's sampled state ends (see cmake/harness/EmitPrefixSize.cmake). */
 size_t fuzz_prefix_size(void);
+
+/** @brief Mutate one bounded window of the sampled prefix, keeping state coherent. */
+void fuzz_mutate_prefix(uint8_t *data, size_t prefix_size, unsigned int pick);
 
 /** @brief The framework's @c LLVMFuzzerCustomMutator() body. */
 size_t fuzz_custom_mutator(uint8_t *data, size_t size, size_t max_size, unsigned int seed);

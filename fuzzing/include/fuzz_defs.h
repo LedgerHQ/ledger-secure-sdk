@@ -55,7 +55,7 @@ extern size_t fuzz_tail_len;
  * @brief Size in bytes of Absolution's sampled state prefix.
  *
  * Defined in a one-line translation unit the build generates from the generated
- * fuzzer (see cmake/EmitPrefixSize.cmake).
+ * fuzzer (see cmake/harness/EmitPrefixSize.cmake).
  */
 extern const size_t fuzz_absolution_prefix_size;
 

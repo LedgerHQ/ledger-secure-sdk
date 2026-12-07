@@ -5,10 +5,12 @@
 # layouts) and then execs this script. ClusterFuzzLite provides OUT and,
 # per matrix entry, SANITIZER.
 #
-# invariants/<target>.zon is reset to `.{}` on every build: each CFL sanitizer
-# (address/undefined/memory) shifts the global layout, so a committed model
-# would mismatch. Absolution rediscovers it, then sync_invariant materialises a
-# matching model before the final link.
+# Absolution discovers and tunes the model (zeros, domain overrides, enum
+# domains) during the compile, so there is no committed .zon to reset and no
+# post-build sync: one build per target produces the final fuzzer.
+#
+# Apps still on the deprecated LedgerAppFuzz.cmake keep the old flow: reset
+# invariants/<target>.zon, build, sync it with invariant.py, rebuild if it changed.
 set -euo pipefail
 
 : "${BOLOS_SDK:?BOLOS_SDK must be set}"
@@ -31,7 +33,11 @@ ship_target() {
   local inv seed_dir prefix_size compat_key min_size fuzzer_flag=""
   [[ "${IS_MULTI_TARGET}" == "1" ]] && fuzzer_flag="--fuzzer ${target}"
 
-  inv="$(resolve_invariant_path "${target}")"
+  if [[ "${LEGACY_FLOW}" == "1" ]]; then
+    inv="$(resolve_invariant_path "${target}")"
+  else
+    inv="$(generated_model_path "${BUILD_DIR}" "${target}")"
+  fi
   prefix_size="$(prefix_size_from_generated_fuzzer "${BUILD_DIR}" "${target}")"
   # shellcheck disable=SC2086
   compat_key="$(python3 "${SCRIPT_DIR}/fuzz_manifest.py" --compat-key "${_APP_MANIFEST}" \
@@ -65,9 +71,15 @@ merge_base_corpus() {
   fi
 }
 
-for target in "${ALL_TARGETS[@]}"; do
-  printf '.{}\n' > "$(resolve_invariant_path "${target}")"
-done
+LEGACY_FLOW=0
+if uses_legacy_fuzz_module; then
+  LEGACY_FLOW=1
+  echo "warning: ${APP_FUZZ_DIR}/CMakeLists.txt uses the deprecated LedgerAppFuzz.cmake;" \
+    "migrate to cmake/LedgerHarness.cmake" >&2
+  for target in "${ALL_TARGETS[@]}"; do
+    printf '.{}\n' > "$(resolve_invariant_path "${target}")"
+  done
+fi
 
 rm -rf "${BUILD_DIR}"
 configure_fuzz_build "${APP_DIR}" "${BUILD_DIR}" RelWithDebInfo 0
@@ -76,16 +88,18 @@ for target in "${ALL_TARGETS[@]}"; do
   build_fuzzer_target "${BUILD_DIR}" "${target}"
 done
 
-any_changed=0
-for target in "${ALL_TARGETS[@]}"; do
-  INVARIANT_CHANGED=0
-  sync_invariant "${BUILD_DIR}" "${target}" "$(resolve_invariant_path "${target}")"
-  [[ "${INVARIANT_CHANGED}" == "1" ]] && any_changed=1
-done
-if [[ "${any_changed}" == "1" ]]; then
+if [[ "${LEGACY_FLOW}" == "1" ]]; then
+  any_changed=0
   for target in "${ALL_TARGETS[@]}"; do
-    build_fuzzer_target "${BUILD_DIR}" "${target}"
+    INVARIANT_CHANGED=0
+    sync_invariant "${BUILD_DIR}" "${target}" "$(resolve_invariant_path "${target}")"
+    [[ "${INVARIANT_CHANGED}" == "1" ]] && any_changed=1
   done
+  if [[ "${any_changed}" == "1" ]]; then
+    for target in "${ALL_TARGETS[@]}"; do
+      build_fuzzer_target "${BUILD_DIR}" "${target}"
+    done
+  fi
 fi
 
 for target in "${ALL_TARGETS[@]}"; do

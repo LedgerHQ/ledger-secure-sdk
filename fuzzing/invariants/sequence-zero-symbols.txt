@@ -1,0 +1,6 @@
+# Zero-symbol policy added for targets built by ledger_harness_add_app().
+# Same syntax as sdk-zero-symbols.txt.
+
+# Loaded from the input's env bytes by ledger_harness_entry() before anything
+# reads it, so sampling it from the prefix would only waste input bytes.
+fuzz_env

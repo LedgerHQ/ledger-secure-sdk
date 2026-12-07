@@ -3093,6 +3093,24 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
  */
 void nbgl_useCaseStatus(const char *message, bool isSuccess, nbgl_callback_t quitCallback)
 {
+    nbgl_useCaseStatusWithDescription(message, NULL, isSuccess, quitCallback);
+}
+
+/**
+ * @brief Draws a transient (3s) status page, either of success or failure, with the given message
+ * and a description under it
+ *
+ * @param message string to set in middle of page (Upper case for success)
+ * @param description string to set under message (can be NULL)
+ * @param isSuccess if true, message is drawn in a Ledger style (with corners)
+ * @param quitCallback callback called when quit timer times out or status is manually dismissed
+ * (any button press)
+ */
+void nbgl_useCaseStatusWithDescription(const char     *message,
+                                       const char     *description,
+                                       bool            isSuccess,
+                                       nbgl_callback_t quitCallback)
+{
     UNUSED(isSuccess);
     memset(&context, 0, sizeof(UseCaseContext_t));
     context.type         = STATUS_USE_CASE;
@@ -3103,7 +3121,7 @@ void nbgl_useCaseStatus(const char *message, bool isSuccess, nbgl_callback_t qui
     drawStep(SINGLE_STEP | ACTION_ON_ANY_BUTTON,
              NULL,
              message,
-             NULL,
+             description,
              0,
              statusButtonCallback,
              false,
