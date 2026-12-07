@@ -327,6 +327,10 @@ ifeq ($(ENABLE_USB_CCID), 1)
     SDK_SOURCE_PATH += lib_stusb_impl
 endif
 
+ifeq ($(ENABLE_USB_HIDKBD), 1)
+    DEFINES += HAVE_USB_HIDKBD
+endif
+
 ifneq ($(DISABLE_STANDARD_BAGL_UX_FLOW), 1)
 ifndef USE_NBGL
     DEFINES += HAVE_UX_FLOW
