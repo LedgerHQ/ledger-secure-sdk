@@ -56,10 +56,14 @@ and does not affect the CI corpus.
 The key is:
 
 @verbatim
-sha256( prefix_size || sha256(fuzz_globals.zon) || fuzzer || harness_version )
+sha256( prefix_size || sha256(generated model .zon) || fuzzer || harness_version )
 @endverbatim
 
-So it changes when the prefix size changes, when the invariant model changes
+The model is the one Absolution writes during the build at
+`build/_absolution/<target>/fuzzer.c.zon`, so the key tracks exactly what the
+harness samples. Only the file name of each `.source_file` in the model is
+hashed, so the key does not depend on where the app and the SDK are checked
+out. It changes when the prefix size changes, when the model changes
 (a new sanitizer, an SDK/toolchain change that shifts globals), or when you bump
 `harness_version` in the @ref fuzzing_manifest "manifest". When the key changes,
 the old base corpus no longer matches: rerun a campaign and promote again to

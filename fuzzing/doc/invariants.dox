@@ -2,44 +2,31 @@
 
 The prefix of every input is decoded into the app's global state
 (see @ref fuzzing_model). The **invariant** is the model of which prefix bytes
-map to which globals and what values they may take. The framework discovers it
-automatically; two small tracked files let you steer it. Tuning them is what
-turns a low-coverage first run into an effective campaign.
+map to which globals and what values they may take. Absolution discovers it
+automatically during the build; two small tracked files let you steer it. Tuning
+them is what turns a low-coverage first run into an effective campaign.
 
-@section inv_model fuzz_globals.zon (generated — never commit)
+@section inv_model The generated model (build artifact, never commit)
 
-`invariants/fuzz_globals.zon` (or `<target>.zon` for multi-target trees) is the
-generated model. It starts life as:
+The model lives beside the generated fuzzer at
+`build/_absolution/<target>/fuzzer.c.zon`. Absolution writes it during the
+compile: it discovers the layout, applies your `zero-symbols.txt`, applies
+`domain-overrides.txt`, and resolves any `enum` domains against the app's own
+types. One build produces the finished model; there is no separate sync pass and
+no second link.
 
-@verbatim
-.{}
-@endverbatim
-
-During a campaign the framework builds a discovery binary, reads the layout
-Absolution produced, applies your `zero-symbols.txt`, rewrites the model, and
-finally applies `domain-overrides.txt`.
-
-This file is a **machine-local artifact and must be git-ignored.** Its byte
-offsets and sizes depend on the exact build — sanitizer choice, SDK revision,
-toolchain version, even absolute host paths — so a snapshot from one machine
-fails on another. Add it to the app's `.gitignore`:
-
-@verbatim
-fuzzing/invariants/fuzz_globals.zon
-@endverbatim
-
-The framework regenerates it on demand: `ledger_fuzz_setup()` bootstraps a
-missing file to `.{}`, and a campaign resets and re-syncs it when run with
-`--clean` or `BOOTSTRAP_INVARIANT=1`. Use `SKIP_INVARIANT_SYNC=1` to keep a
-hand-tuned model across runs.
+Because it is a build artifact it is never committed. Its byte offsets and sizes
+depend on the exact build (sanitizer choice, SDK revision, toolchain version,
+even absolute host paths), so a snapshot from one machine would not match
+another. The build directory is already outside version control, so there is
+nothing to git-ignore.
 
 Only the two policy files below are tracked.
 
 @section inv_names Finding global and field names
 
-The two policy files refer to globals (and their fields) by name. After a first
-campaign, open the generated `invariants/<target>.zon` and read the `.name`
-entries:
+The two policy files refer to globals (and their fields) by name. After a build,
+open `build/_absolution/<target>/fuzzer.c.zon` and read the `.name` entries:
 
 - A `.name` that does **not** start with a dot is a **global**, e.g.
   `"G_context"`.
@@ -82,17 +69,20 @@ enums, small state machines, and boolean flags, where only a handful of values
 are meaningful. Narrowing the domain stops the fuzzer wasting effort on values
 that can never occur.
 
-Each line is `<global>.<field> = <directive>`; `#` starts a comment. Two
+Each line is `<global>.<field> = <directive>`; `#` starts a comment. Three
 directives are supported:
 
 | Directive | Effect |
 |-----------|--------|
 | `values \xNN \xNN …` | Restrict the field to exactly these byte patterns |
+| `enum <type>`        | Restrict the field to the enumerators of a C enum type |
 | `top`                | Reset the field to its full (unconstrained) domain |
 
 @verbatim
 # restrict an enum to its three valid states
 G_context.state = values \x00 \x01 \x02
+# or let Absolution read the enum's own values, so the set tracks the type
+G_context.state = enum app_state_t
 # a boolean flag: use the symbol's own value (trailing dot)
 G_called_from_swap. = values \x00 \x01
 # opt a field back out to the full range
@@ -100,13 +90,18 @@ some_counter. = top
 @endverbatim
 
 A trailing `.` means "the value of this symbol" rather than one of its fields.
-The sync step writes these constraints into the model on every run, so they
-survive regeneration (unlike the model itself).
+
+Prefer `enum <type>` over a hand-written `values` list whenever a field is a C
+enum: Absolution reads the enumerators from the app's own types and re-tunes the
+set on every build, so the model follows the header instead of a list that
+silently drifts when a state is added. The `fuzz_<target>_selftest` test fails if
+an `= enum` override no longer resolves. Absolution applies every override during
+the build, so they are part of the generated model with no separate sync.
 
 @section inv_validation Validation
 
 A domain override that matches no field is a hard error: the selector is a typo or the
-symbol moved, and silently ignoring it leaves the field at whatever the sync produced.
+symbol moved, and silently ignoring it leaves the field at whatever Absolution discovered.
 
 App zero-symbol selectors are checked the same way, but reported as a warning. A
 selector that matches nothing leaves the global it was meant to pin fuzzable, quietly

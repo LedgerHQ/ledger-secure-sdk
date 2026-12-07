@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 FUZZ_DIR=$(realpath -m "${SCRIPT_DIR}/..")
 BOLOS_SDK="${BOLOS_SDK:-$(realpath -m "${FUZZ_DIR}/..")}"
 export BOLOS_SDK
 
-APP_DIR="${APP_DIR:-}"
+_CLI_APP_DIR=""
 _CLI_FUZZ_SUBDIR=""
 _CLI_TARGETS=()
 _CLI_CLEAN=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --app-dir) APP_DIR="$2"; shift 2 ;;
-    --app-dir=*) APP_DIR="${1#*=}"; shift ;;
+    --app-dir) _CLI_APP_DIR="$2"; shift 2 ;;
+    --app-dir=*) _CLI_APP_DIR="${1#*=}"; shift ;;
     --fuzz-subdir) _CLI_FUZZ_SUBDIR="$2"; shift 2 ;;
     --fuzz-subdir=*) _CLI_FUZZ_SUBDIR="${1#*=}"; shift ;;
     --target) _CLI_TARGETS+=("$2"); shift 2 ;;
@@ -22,17 +22,12 @@ while [[ $# -gt 0 ]]; do
     *) RUN_NAME="$1"; shift ;;
   esac
 done
-if [[ -z "${APP_DIR}" ]]; then
-  echo "error: APP_DIR is not set. Use --app-dir or export APP_DIR." >&2
-  exit 1
-fi
-APP_DIR=$(realpath -m "${APP_DIR}")
-export APP_DIR
-if [[ -n "${_CLI_FUZZ_SUBDIR}" ]]; then
-  export APP_FUZZ_SUBDIR="${_CLI_FUZZ_SUBDIR}"
-fi
+source "${SCRIPT_DIR}/app-location.sh"
+use_app_location "${_CLI_APP_DIR}" "${_CLI_FUZZ_SUBDIR}" || exit 1
 
 source "${SCRIPT_DIR}/app-common.sh"
+# replay + llvm-cov live here.
+source "${SCRIPT_DIR}/replay-coverage.sh"
 
 CAMPAIGN_TARGETS=()
 if (( ${#_CLI_TARGETS[@]} > 0 )); then
@@ -73,8 +68,6 @@ readonly VALUE_PROFILE=1          # -use_value_profile
 
 # shellcheck disable=SC1091
 source "${BOLOS_SDK}/fuzzing/sanitizers/load-options.sh"
-
-SKIP_INVARIANT_SYNC="${SKIP_INVARIANT_SYNC:-0}"
 
 run_stage() {
   local duration_sec="${1}"
@@ -171,27 +164,9 @@ if [[ "${_CLI_CLEAN}" == "1" ]]; then
   rm -rf "${BUILD_DIR_FAST}" "${BUILD_DIR_COV}"
 fi
 
-# invariants/<target>.zon snapshots are machine-local (blob sizes depend on the build's memory layout); resetting to .{} forces Absolution to re-discover a model matching the current build.
-BOOTSTRAP_INVARIANT="${BOOTSTRAP_INVARIANT:-auto}"
-case "${BOOTSTRAP_INVARIANT}" in
-  auto) _should_bootstrap="${_CLI_CLEAN}" ;;  # only --clean can change the layout
-  1)    _should_bootstrap=1 ;;
-  0)    _should_bootstrap=0 ;;
-  *)    echo "error: BOOTSTRAP_INVARIANT must be 1, 0, or auto (got: ${BOOTSTRAP_INVARIANT})" >&2
-        exit 1 ;;
-esac
-
-if [[ "${_should_bootstrap}" == "1" ]]; then
-  echo "=== Bootstrapping invariants to .{} (BOOTSTRAP_INVARIANT=${BOOTSTRAP_INVARIANT}) ==="
-  for _target in "${CAMPAIGN_TARGETS[@]}"; do
-    _inv="$(resolve_invariant_path "${_target}")"
-    if [[ -f "${_inv}" ]]; then
-      echo "  Resetting ${_inv} to .{}"
-      printf '.{}\n' > "${_inv}"
-    fi
-  done
-fi
-
+# One build per variant. Absolution tunes the model (zeros, domain overrides and
+# enum domains) during the compile and writes it beside the generated fuzzer, so
+# there is nothing to sync and re-link afterwards.
 echo "=== Building fuzzers (fast) ==="
 configure_fuzz_build "${APP_DIR}" "${BUILD_DIR_FAST}" "${BUILD_TYPE}" 0
 
@@ -199,31 +174,6 @@ for _target in "${CAMPAIGN_TARGETS[@]}"; do
   echo "  Building ${_target}..."
   build_fuzzer_target "${BUILD_DIR_FAST}" "${_target}"
 done
-
-if [[ "${SKIP_INVARIANT_SYNC}" != "1" ]]; then
-  _any_invariant_changed=0
-  for _target in "${CAMPAIGN_TARGETS[@]}"; do
-    _app_invariant="$(resolve_invariant_path "${_target}")"
-    if [[ -f "${_app_invariant}" ]]; then
-      INVARIANT_CHANGED=0
-      echo "Syncing invariant for ${_target}..."
-      sync_invariant "${BUILD_DIR_FAST}" "${_target}" "${_app_invariant}"
-      if [[ "${INVARIANT_CHANGED}" == "1" ]]; then
-        _any_invariant_changed=1
-      fi
-    fi
-  done
-
-  if [[ "${_any_invariant_changed}" == "1" ]]; then
-    echo "Rebuilding with reduced invariants..."
-    for _target in "${CAMPAIGN_TARGETS[@]}"; do
-      build_fuzzer_target "${BUILD_DIR_FAST}" "${_target}"
-    done
-  else
-    echo "  (all invariants unchanged — skipping rebuild)"
-  fi
-fi
-
 
 echo "=== Building fuzzers (coverage) ==="
 configure_fuzz_build "${APP_DIR}" "${BUILD_DIR_COV}" "${BUILD_TYPE}" 1
@@ -281,7 +231,7 @@ run_single_target() {
 
   local compat_key=""
   local _invariant_path
-  _invariant_path="$(resolve_invariant_path "${target_name}")"
+  _invariant_path="$(generated_model_path "${BUILD_DIR_FAST}" "${target_name}")"
   if [[ -f "${_APP_MANIFEST}" ]]; then
     compat_key=$(python3 "${SCRIPT_DIR}/fuzz_manifest.py" --compat-key "${_APP_MANIFEST}" \
       --prefix-size "${prefix_size}" \
@@ -400,9 +350,6 @@ run_single_target() {
     fi
   fi
 
-  mkdir -p "${replay_profraw_dir}"
-  : > "${replay_log}"
-
   shopt -s nullglob
   local corpus_inputs=("${final_corpus_dir}"/*)
   shopt -u nullglob
@@ -413,19 +360,10 @@ run_single_target() {
   fi
 
   echo "  [${target_name}] Replaying for coverage..."
-  mapfile -t sorted_inputs < <(printf '%s\n' "${corpus_inputs[@]}" | sort)
-  local replay_total=0
-  local replay_fail=0
-  for input_path in "${sorted_inputs[@]}"; do
-    local input_name
-    input_name=$(basename "${input_path}")
-    export LLVM_PROFILE_FILE="${replay_profraw_dir}/${input_name}.profraw"
-    replay_total=$((replay_total + 1))
-    if ! "${fuzzer_cov_path}" "${input_path}" >> "${replay_log}" 2>&1; then
-      replay_fail=$((replay_fail + 1))
-    fi
-  done
-  echo "  [${target_name}] Replay: ${replay_total} inputs, ${replay_fail} failures"
+  local replay_total replay_fail replay_hang
+  read -r replay_total replay_fail replay_hang < <(replay_inputs "${fuzzer_cov_path}" \
+    "${replay_profraw_dir}" "${replay_log}" "${final_corpus_dir}")
+  echo "  [${target_name}] Replay: ${replay_total} inputs, ${replay_fail} failures, ${replay_hang} hangs"
 
   if [[ -n "${compat_key}" ]]; then
     echo "${compat_key}" > "${final_corpus_dir}/.compat-key"
@@ -449,64 +387,7 @@ for _target in "${CAMPAIGN_TARGETS[@]}"; do
 done
 
 echo "=== Generating coverage report ==="
-
-_all_profraws=()
-shopt -s nullglob
-for _target in "${CAMPAIGN_TARGETS[@]}"; do
-  _all_profraws+=("${RUN_DIR}/targets/${_target}/replay-profraw"/*.profraw)
-done
-shopt -u nullglob
-
-if [[ ${#_all_profraws[@]} -eq 0 ]]; then
-  echo "error: no profraw files found from any target" >&2
-  exit 1
-fi
-
-"${LLVM_PROFDATA_BIN}" merge -sparse "${_all_profraws[@]}" -o "${RUN_DIR}/coverage.profdata"
-
-COV_EXCLUDE_FLAGS=()
-for regex in "${COVERAGE_EXCLUDE_REGEXES[@]}"; do
-  COV_EXCLUDE_FLAGS+=(--ignore-filename-regex="${regex}")
-done
-
-_first_cov_bin=""
-_object_flags=()
-for _target in "${CAMPAIGN_TARGETS[@]}"; do
-  _cov_path="${BUILD_DIR_COV}/${_target}"
-  if [[ -z "${_first_cov_bin}" ]]; then
-    _first_cov_bin="${_cov_path}"
-  else
-    _object_flags+=(--object "${_cov_path}")
-  fi
-done
-
-"${LLVM_COV_BIN}" show "${_first_cov_bin}" "${_object_flags[@]}" \
-  -instr-profile="${RUN_DIR}/coverage.profdata" \
-  -format=html \
-  "${COV_EXCLUDE_FLAGS[@]}" \
-  -output-dir="${RUN_DIR}/report"
-
-"${LLVM_COV_BIN}" report "${_first_cov_bin}" "${_object_flags[@]}" \
-  -instr-profile="${RUN_DIR}/coverage.profdata" \
-  "${COV_EXCLUDE_FLAGS[@]}" \
-  > "${RUN_DIR}/global-coverage.txt"
-
-_all_key_files=()
-for _target in "${CAMPAIGN_TARGETS[@]}"; do
-  if [[ "${IS_MULTI_TARGET}" == "1" ]]; then
-    load_target_config "${_target}"
-  fi
-  for _rel in "${KEY_FILES_REL[@]}"; do
-    _all_key_files+=("${APP_DIR}/${_rel}")
-  done
-done
-
-if (( ${#_all_key_files[@]} > 0 )); then
-  "${LLVM_COV_BIN}" report "${_first_cov_bin}" "${_object_flags[@]}" \
-    -instr-profile="${RUN_DIR}/coverage.profdata" \
-    "${_all_key_files[@]}" \
-    > "${RUN_DIR}/key-files-coverage.txt"
-fi
+generate_coverage_report "${RUN_DIR}" "${BUILD_DIR_COV}" "${CAMPAIGN_TARGETS[@]}"
 
 echo ""
 echo "Campaign artifacts written to ${RUN_DIR}"

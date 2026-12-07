@@ -75,9 +75,23 @@ BLE_LEDGER_apdu_buffer@ble_ledger_profile_apdu.c
 fuzz_exit_jump_ctx
 fuzz_tail_ptr
 fuzz_tail_len
+# Set only by an injected crypto failure; a sampled value would hide real asserts.
+fuzz_env_crypto_failed
+# Signing-oracle bookkeeping (mock/fuzz_oracle.c): a sampled approval would
+# let an unapproved signature through.
+fuzz_oracle_armed@fuzz_oracle.c
+fuzz_oracle_grants@fuzz_oracle.c
+fuzz_oracle_signed_shown@fuzz_oracle.c
+fuzz_stream_op@nbgl_use_case.c
+
+# Host allocator context (mock/alloc/host_mem_alloc.c). Its block table is a
+# harness-side static (src/fuzz_host_mem.c), never sampled.
+host_mem_ctx@host_mem_alloc.c
 
 # Linker-script symbol on device; defined by mock/fuzz_runtime.c on the host.
 app_stack_canary
+# Last response SW (mock/fuzz_runtime.c), reset before each APDU.
+fuzz_io_sw@fuzz_runtime.c
 
 # SEPH transport buffer. Every read is inside os_io_rx_evt() (io/src/os_io.c),
 # which each app's fuzzing mock replaces wholesale -- so no executing code reads

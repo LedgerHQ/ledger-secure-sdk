@@ -1,43 +1,57 @@
 #!/usr/bin/env python3
 """Generate a target's seed corpus from its fuzz manifest.
 
-    seeds.py <manifest.toml> <output_dir> [--fuzzer NAME]
+    seeds.py <manifest.toml> <output_dir> [--fuzzer NAME] [--build-dir DIR] [--clean]
 
-Two sources, either of which a manifest may switch off:
+Sources, any of which a manifest may switch off:
 
-  generic  built here, from the manifest's `seeds.ins` list
+  generic  built here: sequence targets get one seed per [[commands]] entry,
+           library targets one per `seeds.ins` code
+  inputs   sequence targets: `seeds.inputs`, explicit sessions (see below)
   custom   an app-supplied script named by `seeds.custom.script`
 
-A seed is laid out exactly like any other fuzzer input (see fuzz_defs.h):
+A seed is laid out exactly like any other fuzzer input:
 
-    [ Absolution prefix ][ lane, command, P1, P2 ][ payload ]
+    [ Absolution prefix ][ harness input ]
 
-The prefix is left as the neutral template Absolution generated. Seeds
-deliberately carry no hand-written global state: measurements showed
-state-bearing prefixes and zero-filled ones reach the same coverage, and writing
-values into domain-constrained fields is wrong anyway, since those bytes are
-selectors into an allowed-value table rather than the values themselves.
+The harness input is env + app header + steps for sequence targets
+(fuzz_sequence.h), control bytes + payload for library targets (fuzz_defs.h).
+The prefix is left as the neutral template Absolution generated: seeds carry no
+hand-written global state, since domain-constrained prefix bytes are selectors
+into an allowed-value table rather than the values themselves.
 
-What a seed is genuinely useful for is the payload and the command selection,
-which is exactly what the control bytes steer.
+An explicit input, in the target's manifest block:
+
+    [[targets.seeds.inputs]]
+    name  = "sign_after_setup"
+    env   = { ui_reject = false, settings = ["blind_signing"] }   # optional
+    header = "00ff"                                                # optional
+    steps = [ { cmd = "SIGN", p1 = 0x00, body = "0102" }, { raw = "e0060000" } ]
 """
 
+import argparse
 import os
+import shutil
 import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 
-from fuzz_manifest import read_manifest, get_manifest_dir, get_target  # noqa: E402
-from fuzz_seed_utils import resolve_prefix_size, resolve_seed_prefix, ctrl_bytes  # noqa: E402
+from fuzz_manifest import read_manifest, get_manifest_dir, get_target, MAX_STEPS  # noqa: E402  # pylint: disable=wrong-import-position
+from fuzz_seed_utils import (  # noqa: E402  # pylint: disable=wrong-import-position
+    CommandTable,
+    ctrl_bytes,
+    resolve_prefix_size,
+    resolve_seed_prefix,
+)
 
 #: INS codes assumed when a manifest declares none.
 DEFAULT_INS_CODES = list(range(0, 16))
 
 
 def generate_generic_seeds(output_dir, ins_codes, fuzzer_name):
-    """Write three seeds per INS code: raw lane, structured lane, empty payload."""
+    """Library targets: three seeds per INS code (raw lane, structured lane, empty payload)."""
     prefix_size = resolve_prefix_size(fuzzer_name)
     prefix = resolve_seed_prefix(prefix_size, fuzzer_name)
     n_ins = max(len(ins_codes), 1)
@@ -62,6 +76,60 @@ def generate_generic_seeds(output_dir, ins_codes, fuzzer_name):
     print(f"Generated {written} seed corpus files in {output_dir} (prefix size {prefix_size})")
 
 
+def _der(v):
+    return bytes([v]) if v < 0x80 else bytes([0x81, v])
+
+
+def example_body(manifest, cmd):
+    """A plausible body: a minimal TLV for commands with a grammar, else a pattern."""
+    if "tlv" in cmd:
+        tlv = b"".join(_der(tag) + _der(lo) + bytes(lo)
+                       for tag, lo, _ in manifest["tlv"][cmd["tlv"]]["tags"])
+        n = cmd["tlv_length_prefix"]
+        # The prefix has to hold len(tlv), and prefix plus TLV have to fit max_len.
+        room = cmd["max_len"] - n
+        if n:
+            room = min(room, (1 << (8 * n)) - 1)
+        tlv = tlv[:max(room, 0)]
+        body = (len(tlv).to_bytes(n, "big") if n else b"") + tlv
+    else:
+        body = bytes((0x41 + 7 * j) & 0xFF for j in range(32))
+    return body[: cmd["max_len"]] if cmd["data"] else b""
+
+
+def sequence_seeds(manifest, view):
+    """(name, harness input) pairs for a sequence target."""
+    table = CommandTable(manifest)
+    seeds = []
+    if view["seeds"]["generic"].get("enabled", True):
+        for cmd in manifest["commands"]:
+            n = cmd["name"]
+            p1 = cmd["p1"][0] if "p1" in cmd else None
+            p2 = cmd["p2"][0] if "p2" in cmd else None
+            seeds.append((f"cmd_{n.lower()}", table.input([table.step(n, example_body(manifest, cmd), p1, p2)])))
+            seeds.append((f"empty_{n.lower()}", table.input([table.step(n, b"", p1, p2)])))
+        session = [table.step(c["name"]) for c in manifest["commands"][:MAX_STEPS]]
+        seeds.append(("session_all_commands", table.input(session)))
+        first = manifest["commands"][0]
+        seeds.append(("raw_lane", table.input([table.raw(bytes([first["cla"], first["ins"], 0, 0, 0]))])))
+
+    for i, spec in enumerate(view["seeds"]["inputs"]):
+        name = spec.get("name", f"input_{i}")
+        try:
+            steps = []
+            for s in spec.get("steps", []):
+                if "raw" in s:
+                    steps.append(table.raw(bytes.fromhex(s["raw"])))
+                else:
+                    steps.append(table.step(s["cmd"], bytes.fromhex(s.get("body", "")),
+                                            s.get("p1"), s.get("p2")))
+            env = table.env(**spec["env"]) if "env" in spec else None
+            seeds.append((name, table.input(steps, env, bytes.fromhex(spec.get("header", "")))))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SystemExit(f"error: seeds.inputs '{name}': {exc}") from None
+    return seeds
+
+
 def resolve_custom_script(script, manifest_path):
     """Locate a manifest-declared custom seed script, or return None."""
     for base in (get_manifest_dir(manifest_path), os.environ.get("APP_DIR"), SCRIPT_DIR):
@@ -82,7 +150,7 @@ def run_custom_script(script, manifest_path, output_dir, fuzzer_name):
     # Point the child at *this* SDK's scripts rather than letting it guess from
     # BOLOS_SDK, and name the target so its resolve_prefix_size() reads the right
     # generated fuzzer instead of falling back to the "fuzz_globals" default.
-    env = dict(os.environ, LEDGER_FUZZ_SCRIPTS=SCRIPT_DIR)
+    env = dict(os.environ, LEDGER_FUZZ_SCRIPTS=SCRIPT_DIR, LEDGER_FUZZ_MANIFEST=manifest_path)
     if fuzzer_name:
         env["FUZZER"] = fuzzer_name
 
@@ -103,39 +171,55 @@ def count_files(directory):
 
 
 def main():
-    args = sys.argv[1:]
-    fuzzer_name = None
-    if "--fuzzer" in args:
-        i = args.index("--fuzzer")
-        fuzzer_name = args[i + 1] if i + 1 < len(args) else None
-        del args[i : i + 2]
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("manifest")
+    ap.add_argument("output_dir")
+    ap.add_argument("--fuzzer", help="target name; required for a multi-target manifest")
+    ap.add_argument("--build-dir", help="CMake build dir holding _absolution/<fuzzer>/")
+    ap.add_argument("--clean", action="store_true", help="empty output_dir first")
+    args = ap.parse_args()
 
-    if len(args) < 2:
-        sys.exit(f"usage: {sys.argv[0]} <manifest.toml> <output_dir> [--fuzzer NAME]")
-
-    manifest_path, output_dir = os.path.realpath(args[0]), args[1]
+    manifest_path = os.path.realpath(args.manifest)
+    output_dir = args.output_dir
+    if args.build_dir:
+        # Only the build that runs this command: candidate_build_dirs() would also
+        # search a campaign shell's exported BUILD_DIR_FAST (first) and BUILD_DIR_COV.
+        for var in ("BUILD_DIR_FAST", "BUILD_DIR_COV"):
+            os.environ.pop(var, None)
+        os.environ["BUILD_DIR"] = os.path.realpath(args.build_dir)
+    if args.clean and os.path.isdir(output_dir):
+        shutil.rmtree(output_dir)
     os.makedirs(output_dir, exist_ok=True)
 
-    view = get_target(read_manifest(manifest_path), fuzzer_name)
+    manifest = read_manifest(manifest_path)
+    view = get_target(manifest, args.fuzzer)
     seeds_cfg = view["seeds"]
     # The resolved target's fuzzer name works for single- and multi-target
     # manifests alike; the raw --fuzzer argument is only a fallback.
-    resolved_fuzzer = view.get("target", {}).get("fuzzer") or fuzzer_name
+    resolved_fuzzer = view.get("target", {}).get("fuzzer") or args.fuzzer
 
     before = count_files(output_dir)
 
-    if seeds_cfg.get("generic", {}).get("enabled", True):
+    if view["target"].get("sequence"):
+        seeds = sequence_seeds(manifest, view)
+        if seeds:
+            prefix_size = resolve_prefix_size(resolved_fuzzer)
+            prefix = resolve_seed_prefix(prefix_size, resolved_fuzzer)
+            for name, blob in seeds:
+                with open(os.path.join(output_dir, name), "wb") as fh:
+                    fh.write(prefix + blob)
+            print(f"Generated {len(seeds)} sequence seeds in {output_dir} (prefix size {prefix_size})")
+    elif seeds_cfg.get("generic", {}).get("enabled", True):
         print("--- Generic seeds ---")
-        generate_generic_seeds(
-            output_dir, seeds_cfg.get("ins") or DEFAULT_INS_CODES, resolved_fuzzer
-        )
+        generate_generic_seeds(output_dir, seeds_cfg.get("ins") or DEFAULT_INS_CODES, resolved_fuzzer)
 
     custom_cfg = seeds_cfg.get("custom", {})
     if custom_cfg.get("enabled", False):
         print("--- Custom seeds ---")
         script = custom_cfg.get("script")
         if script:
-            run_custom_script(script, manifest_path, output_dir, resolved_fuzzer)
+            if not run_custom_script(script, manifest_path, output_dir, resolved_fuzzer) and args.clean:
+                sys.exit(1)
         else:
             print("warning: seeds.custom.enabled but no script configured", file=sys.stderr)
 

@@ -1,0 +1,53 @@
+{
+  "version": 7,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "ledger-fuzz",
+      "hidden": true,
+      "description": "Fuzz targets of ledger_harness_add_app(), built and run on the host with clang (libFuzzer, ASan + UBSan, LLVM source coverage), with the flex profile.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "BOLOS_SDK": "$env{BOLOS_SDK}",
+        "BUILD_FUZZERS": "ON",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "FUZZ_ENABLE_SOURCE_COVERAGE": "ON",
+        "SANITIZER": "address",
+        "TARGET": "flex"
+      }
+    },
+    {
+      "name": "fuzz",
+      "inherits": "ledger-fuzz",
+      "displayName": "Fuzz targets (host clang, libFuzzer)"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "ledger-fuzz",
+      "hidden": true,
+      "configurePreset": "ledger-fuzz",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "fuzz",
+      "inherits": "ledger-fuzz",
+      "configurePreset": "fuzz"
+    }
+  ]
+}
