@@ -38,6 +38,9 @@ static const char                *last_text;
 static const char                *last_subtext;
 static const nbgl_icon_details_t *last_icon;
 static int                        dummy_step;
+// Style and ticker of the last step drawn with stepDrawText()
+static nbgl_contentCenteredInfoStyle_t  last_style;
+static nbgl_screenTickerConfiguration_t last_ticker;
 
 static void record_step(nbgl_stepButtonCallback_t  callback,
                         const char                *text,
@@ -85,9 +88,13 @@ nbgl_step_t stepDrawText(nbgl_stepPosition_t               pos,
                          uint8_t                           nbMaxLinesForSubText)
 {
     (void) pos;
-    (void) ticker;
     (void) modal;
     record_step(onActionCallback, text, subText, NULL);
+    last_style = style;
+    memset(&last_ticker, 0, sizeof(last_ticker));
+    if (ticker != NULL) {
+        memcpy(&last_ticker, ticker, sizeof(last_ticker));
+    }
     int idx = displayed_pair();
     if (idx >= 0) {
         pair_max_lines[idx] = nbMaxLinesForSubText;
@@ -386,6 +393,7 @@ void setUp(void)
     last_text        = NULL;
     last_subtext     = NULL;
     last_icon        = NULL;
+    last_style       = REGULAR_INFO;
     nb_choices       = 0;
     last_choice      = false;
     nb_quits         = 0;
@@ -400,6 +408,7 @@ void setUp(void)
     nb_pins          = 0;
     pin_len          = 0;
     memset(pin, 0, sizeof(pin));
+    memset(&last_ticker, 0, sizeof(last_ticker));
 }
 
 void tearDown(void) {}
@@ -1807,6 +1816,72 @@ static void test_advanced_streaming_review_risk_with_gated_signing_is_displayed(
     assert_blind_signing_warning_displayed();
 }
 
+// ============================================================================
+// nbgl_useCaseStatusWithDescription: status step with a description under the message
+// ============================================================================
+
+#define STATUS_MESSAGE     "Login request signed"
+#define STATUS_DESCRIPTION "example.com\nuser@example.com"
+
+// With a description, the message is the bold title of the step and the description its text
+static void test_status_with_description_draws_bold_message(void)
+{
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, STATUS_DESCRIPTION, true, on_quit);
+
+    TEST_ASSERT_EQUAL(1, nb_draws);
+    TEST_ASSERT_NULL(last_icon);
+    TEST_ASSERT_EQUAL_STRING(STATUS_MESSAGE, last_text);
+    TEST_ASSERT_EQUAL_STRING(STATUS_DESCRIPTION, last_subtext);
+    TEST_ASSERT_EQUAL(BOLD_TEXT1_INFO, last_style);
+    TEST_ASSERT_EQUAL(0, nb_quits);
+}
+
+// Without a description, the step must be the one of nbgl_useCaseStatus()
+static void test_status_without_description_matches_legacy(void)
+{
+    nbgl_useCaseStatus(STATUS_MESSAGE, true, on_quit);
+    const char                      *legacy_text   = last_text;
+    nbgl_contentCenteredInfoStyle_t  legacy_style  = last_style;
+    nbgl_screenTickerConfiguration_t legacy_ticker = last_ticker;
+    TEST_ASSERT_NULL(last_subtext);
+
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, NULL, true, on_quit);
+
+    TEST_ASSERT_EQUAL(2, nb_draws);
+    TEST_ASSERT_EQUAL_PTR(legacy_text, last_text);
+    TEST_ASSERT_NULL(last_subtext);
+    TEST_ASSERT_EQUAL(REGULAR_INFO, legacy_style);
+    TEST_ASSERT_EQUAL(legacy_style, last_style);
+    TEST_ASSERT_EQUAL_PTR(legacy_ticker.tickerCallback, last_ticker.tickerCallback);
+    TEST_ASSERT_EQUAL(legacy_ticker.tickerValue, last_ticker.tickerValue);
+    TEST_ASSERT_EQUAL(legacy_ticker.tickerIntervale, last_ticker.tickerIntervale);
+}
+
+// The status step must still close after STATUS_SCREEN_DURATION, calling the quit callback
+static void test_status_with_description_ticker_calls_quit_callback(void)
+{
+    nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, STATUS_DESCRIPTION, true, on_quit);
+
+    TEST_ASSERT_EQUAL(STATUS_SCREEN_DURATION, last_ticker.tickerValue);
+    TEST_ASSERT_EQUAL(0, last_ticker.tickerIntervale);
+    TEST_ASSERT_NOT_NULL(last_ticker.tickerCallback);
+    last_ticker.tickerCallback();
+    TEST_ASSERT_EQUAL(1, nb_quits);
+}
+
+// Any button press must still dismiss the status step, calling the quit callback
+static void test_status_with_description_buttons_call_quit_callback(void)
+{
+    const nbgl_buttonEvent_t events[]
+        = {BUTTON_LEFT_PRESSED, BUTTON_RIGHT_PRESSED, BUTTON_BOTH_PRESSED};
+
+    for (size_t i = 0; i < sizeof(events) / sizeof(events[0]); i++) {
+        nbgl_useCaseStatusWithDescription(STATUS_MESSAGE, STATUS_DESCRIPTION, true, on_quit);
+        press(events[i]);
+        TEST_ASSERT_EQUAL(i + 1, nb_quits);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1884,5 +1959,9 @@ int main(void)
     RUN_TEST(test_advanced_streaming_review_threat_with_blind_signing_is_displayed);
     RUN_TEST(test_advanced_review_risk_with_gated_signing_is_displayed);
     RUN_TEST(test_advanced_streaming_review_risk_with_gated_signing_is_displayed);
+    RUN_TEST(test_status_with_description_draws_bold_message);
+    RUN_TEST(test_status_without_description_matches_legacy);
+    RUN_TEST(test_status_with_description_ticker_calls_quit_callback);
+    RUN_TEST(test_status_with_description_buttons_call_quit_callback);
     return UNITY_END();
 }

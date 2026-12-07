@@ -4123,6 +4123,23 @@ bool nbgl_useCaseShowInfoAndSettings(uint8_t initPage)
  */
 void nbgl_useCaseStatus(const char *message, bool isSuccess, nbgl_callback_t quitCallback)
 {
+    nbgl_useCaseStatusWithDescription(message, NULL, isSuccess, quitCallback);
+}
+
+/**
+ * @brief Draws a transient (3s) status page, either of success or failure, with the given message
+ * and a description under it, in a smaller font
+ *
+ * @param message string to set in middle of page (Upper case for success)
+ * @param description string to set under message, in a smaller font (can be NULL)
+ * @param isSuccess if true, message is drawn in a Ledger style (with corners)
+ * @param quitCallback callback called when quit timer times out or status is manually dismissed
+ */
+void nbgl_useCaseStatusWithDescription(const char     *message,
+                                       const char     *description,
+                                       bool            isSuccess,
+                                       nbgl_callback_t quitCallback)
+{
     nbgl_screenTickerConfiguration_t ticker = {.tickerCallback  = &tickerCallback,
                                                .tickerIntervale = 0,  // not periodic
                                                .tickerValue     = STATUS_SCREEN_DURATION};
@@ -4139,6 +4156,7 @@ void nbgl_useCaseStatus(const char *message, bool isSuccess, nbgl_callback_t qui
     info.centeredInfo.icon  = isSuccess ? &CHECK_CIRCLE_ICON : &DENIED_CIRCLE_ICON;
     info.centeredInfo.style = LARGE_CASE_INFO;
     info.centeredInfo.text1 = message;
+    info.centeredInfo.text2 = description;
     info.tapActionText      = "";
     info.tapActionToken     = QUIT_TOKEN;
     info.tuneId             = TUNE_TAP_CASUAL;

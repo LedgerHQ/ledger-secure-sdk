@@ -241,6 +241,13 @@ void nbgl_useCaseStatus(const char     *message __attribute__((unused)),
 {
 }
 
+void nbgl_useCaseStatusWithDescription(const char     *message __attribute__((unused)),
+                                       const char     *description __attribute__((unused)),
+                                       bool            isSuccess __attribute__((unused)),
+                                       nbgl_callback_t quitCallback __attribute__((unused)))
+{
+}
+
 void nbgl_useCaseSpinner(const char *text __attribute__((unused))) {}
 
 void nbgl_useCaseConfirm(const char     *message __attribute__((unused)),
