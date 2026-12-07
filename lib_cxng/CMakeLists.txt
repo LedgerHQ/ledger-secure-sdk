@@ -1,8 +1,17 @@
 project(lib_cxng C)
 
-file(GLOB CXNG_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c
-)
+if(LEDGER_DEVICE_BUILD)
+    # On device the OS provides the cryptography: only the RSA implementation is built.
+    set(CXNG_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/cx_rsa.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/cx_pkcs1.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/cx_ram.c
+    )
+else()
+    file(GLOB CXNG_SOURCES CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c
+    )
+endif()
 
 add_library(${PROJECT_NAME} STATIC ${CXNG_SOURCES})
 

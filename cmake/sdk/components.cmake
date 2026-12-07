@@ -104,6 +104,10 @@ if(ENABLE_PKI_LIBRARY)
     _ledger_sdk_component(lib_pki lib_pki)
 endif()
 
+if(ENABLE_RSA AND LEDGER_DEVICE_BUILD)
+    _ledger_sdk_component(lib_cxng lib_cxng)
+endif()
+
 if(LEDGER_FEATURE_QRCODE)
     _ledger_sdk_component(qrcode qrcode)
 endif()

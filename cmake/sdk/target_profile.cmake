@@ -48,6 +48,7 @@ option(ENABLE_BIGINT_LIBRARY "Build with the 128 and 256-bit integers (libraries
 option(ENABLE_PKI_LIBRARY "Build with the PKI library (lib_pki)" OFF)
 option(ENABLE_USB_CCID "Build with the USB CCID class (lib_ccid)" OFF)
 option(ENABLE_USB_HIDKBD "Build with the USB HID keyboard class" OFF)
+option(ENABLE_RSA "Build with the RSA software implementation (lib_cxng)" OFF)
 option(ENABLE_NBGL_QRCODE "NBGL QR code support" OFF)
 option(ENABLE_NBGL_KEYBOARD "NBGL keyboard support" OFF)
 option(ENABLE_NBGL_KEYPAD "NBGL keypad support" OFF)
@@ -353,6 +354,10 @@ endif()
 
 if(ENABLE_USB_HIDKBD)
     target_compile_definitions(ledger_target_profile INTERFACE HAVE_USB_HIDKBD)
+endif()
+
+if(ENABLE_RSA)
+    target_compile_definitions(ledger_target_profile INTERFACE HAVE_RSA)
 endif()
 
 if(NOT DISABLE_STANDARD_WEBUSB)
