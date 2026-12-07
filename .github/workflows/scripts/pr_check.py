@@ -237,7 +237,7 @@ def create_pull_request_if_needed(git_repo: Repository,
     # Check if PR already exists
     existing_pr = None
     for pr in prs:
-        if pr.title == pr_auto_title:
+        if pr.head.ref == auto_branch and pr.head.repo and pr.head.repo.id == git_repo.id:
             existing_pr = pr
             logger.info("There is already an existing PR. Just update it!")
             break
@@ -273,17 +273,17 @@ def create_pull_request_if_needed(git_repo: Repository,
                 head=auto_branch,
                 base=target_br
             )
-        except:
-            logger.error("Failed to create PR!")
+        except Exception as e:
+            logger.error("Failed to create PR: %s", e)
             return False
 
+        # Request a review from the original author
         try:
-            # Assign the PR to the original author
             original_author = initialPR.user.login
             new_pr.create_review_request(reviewers=[original_author])
-            logger.info("Assigned PR to original author: %s", original_author)
-        except:
-            logger.error("Failed to assign PR to original author: %s", original_author)
+            logger.info("Requested a review from the original author: %s", original_author)
+        except Exception as e:
+            logger.error("Failed to request a review from the author of #%d: %s", pull_number, e)
         logger.info("Created PR for branch '%s': %s", auto_branch, new_pr.html_url)
     return True
 
