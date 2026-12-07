@@ -47,6 +47,7 @@ option(ENABLE_RLP_LIBRARY "Build with the RLP codec (libraries/data/rlp)" OFF)
 option(ENABLE_BIGINT_LIBRARY "Build with the 128 and 256-bit integers (libraries/data/bigint)" OFF)
 option(ENABLE_PKI_LIBRARY "Build with the PKI library (lib_pki)" OFF)
 option(ENABLE_USB_CCID "Build with the USB CCID class (lib_ccid)" OFF)
+option(ENABLE_USB_HIDKBD "Build with the USB HID keyboard class" OFF)
 option(ENABLE_NBGL_QRCODE "NBGL QR code support" OFF)
 option(ENABLE_NBGL_KEYBOARD "NBGL keyboard support" OFF)
 option(ENABLE_NBGL_KEYPAD "NBGL keypad support" OFF)
@@ -348,6 +349,10 @@ endif()
 
 if(ENABLE_USB_CCID)
     target_compile_definitions(ledger_target_profile INTERFACE HAVE_CCID_USB)
+endif()
+
+if(ENABLE_USB_HIDKBD)
+    target_compile_definitions(ledger_target_profile INTERFACE HAVE_USB_HIDKBD)
 endif()
 
 if(NOT DISABLE_STANDARD_WEBUSB)
