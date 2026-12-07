@@ -73,6 +73,9 @@ CFLAGS   += -fomit-frame-pointer -momit-leaf-frame-pointer
 CFLAGS   += -fno-common
 CFLAGS   += -std=gnu99
 
+# Make __FILE__ relative to the application directory
+CFLAGS   += -fmacro-prefix-map=$(CURDIR)/=
+
 CFLAGS   += -Wall -Wextra
 CFLAGS   += -Wno-main
 CFLAGS   += -Werror=int-to-pointer-cast -Wno-implicit-function-declaration
