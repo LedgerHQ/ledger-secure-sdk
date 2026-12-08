@@ -587,6 +587,11 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
                                const char                   *rejectText,
                                nbgl_callback_t               rejectCallback);
 
+void nbgl_useCaseGenericReviewWithTitle(const nbgl_genericContents_t *contents,
+                                        const char                   *title,
+                                        const char                   *rejectText,
+                                        nbgl_callback_t               rejectCallback);
+
 void nbgl_useCaseGenericConfiguration(const char                   *title,
                                       uint8_t                       initPage,
                                       const nbgl_genericContents_t *contents,
