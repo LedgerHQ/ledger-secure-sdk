@@ -2894,6 +2894,57 @@ void test_status_with_description_tap_calls_quit_callback(void)
     TEST_ASSERT_EQUAL(1, nb_status_quits);
 }
 
+// ============================================================================
+// nbgl_useCaseGenericReviewWithTitle
+// ============================================================================
+
+#define REVIEW_TITLE "Review title"
+
+// The title is drawn without a back arrow: the footer already has the reject button
+void test_generic_review_with_title_has_no_back_arrow(void)
+{
+    buildList(NB_PAIRS, false);
+    nbgl_useCaseGenericReviewWithTitle(&contents, REVIEW_TITLE, "Reject", onReject);
+
+    TEST_ASSERT_NOT_NULL(page_callback);
+    TEST_ASSERT_EQUAL_STRING(REVIEW_TITLE, page_content.title);
+    TEST_ASSERT_EQUAL_UINT8(NBGL_INVALID_TOKEN, page_content.titleToken);
+    TEST_ASSERT_EQUAL_STRING("Reject", page_nav.navWithButtons.quitText);
+}
+
+// Without a title, the review is drawn as by nbgl_useCaseGenericReview()
+void test_generic_review_without_title_matches_legacy(void)
+{
+    buildList(NB_PAIRS, false);
+    nbgl_useCaseGenericReview(&contents, "Reject", onReject);
+    nbgl_pageContent_t legacy = page_content;
+
+    nbgl_useCaseGenericReviewWithTitle(&contents, NULL, "Reject", onReject);
+    TEST_ASSERT_NULL(page_content.title);
+    TEST_ASSERT_NULL(legacy.title);
+    TEST_ASSERT_EQUAL(legacy.type, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(legacy.titleToken, page_content.titleToken);
+}
+
+// The settings title keeps its back arrow, which quits
+void test_generic_settings_title_keeps_back_arrow(void)
+{
+    static const nbgl_contentSwitch_t switches[] = {
+        {.text = "Switch", .subText = "sub", .initState = OFF_STATE, .token = 1}
+    };
+    nbgl_content_t         list    = {.type = SWITCHES_LIST};
+    nbgl_genericContents_t generic = {.contentsList = &list, .nbContents = 1};
+
+    list.content.switchesList.switches   = switches;
+    list.content.switchesList.nbSwitches = 1;
+    nbgl_useCaseGenericSettings("App", 0, &generic, NULL, onReject);
+
+    TEST_ASSERT_EQUAL_STRING("App", page_content.title);
+    TEST_ASSERT_NOT_EQUAL(NBGL_INVALID_TOKEN, page_content.titleToken);
+    page_callback(page_content.titleToken, 0);
+    TEST_ASSERT_EQUAL_INT(1, nb_rejects);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -2986,5 +3037,8 @@ int main(void)
     RUN_TEST(test_status_without_description_matches_legacy);
     RUN_TEST(test_status_with_description_ticker_calls_quit_callback);
     RUN_TEST(test_status_with_description_tap_calls_quit_callback);
+    RUN_TEST(test_generic_review_with_title_has_no_back_arrow);
+    RUN_TEST(test_generic_review_without_title_matches_legacy);
+    RUN_TEST(test_generic_settings_title_keeps_back_arrow);
     return UNITY_END();
 }
