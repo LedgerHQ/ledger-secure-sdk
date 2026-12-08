@@ -407,6 +407,9 @@ static const char PAGE_VALUE[] = "page value";
 static const char PAGE_VALUE_PLUS_ONE[] = "page value plus one";
 // a value fitting in a single line in the small fonts, but on 3 lines in the large font
 static const char TALLER_IN_LARGE[] = "taller in large";
+// a tag of the height set by the test, to fill a page to the pixel
+static const char CUSTOM_HEIGHT_TAG[] = "custom height tag";
+static uint16_t   custom_tag_height;
 // a value displayed in many pages of the "More" details modal. Any text starting in it is split in
 // lines of a number of chars depending on the font, like real fonts (fewer chars in bold)
 #define MORE_VALUE_LEN        1500
@@ -489,6 +492,9 @@ uint16_t nbgl_getTextHeightInWidth(nbgl_font_id_e fontId,
 {
     (void) maxWidth;
     (void) wrapping;
+    if (text == CUSTOM_HEIGHT_TAG) {
+        return custom_tag_height;
+    }
     return getTextNbLines(fontId, text) * TEXT_HEIGHT;
 }
 
@@ -1070,6 +1076,26 @@ void test_address_review_is_rejected_without_callback(void)
     TEST_ASSERT_EQUAL_INT(1, nb_choices);
     TEST_ASSERT_FALSE(last_choice);
     TEST_ASSERT_NULL(page_callback);
+}
+
+// The QR icon sits next to "Confirm", in the same footer row: extra pairs that fit with the
+// confirmation alone stay next to the address
+void test_address_review_keeps_fitting_extras_next_to_the_address(void)
+{
+    nbgl_contentTagValue_t extras[] = {
+        {.item = "Signers",   .value = TALLER_IN_LARGE},
+        {.item = "Threshold", .value = "2 of 3"       }
+    };
+    nbgl_contentTagValueList_t list = {.pairs = extras, .nbPairs = 2};
+
+    nbgl_useCaseAddressReview(
+        "0xADDRESS", &list, &C_Warning_64px, "Verify address", NULL, onChoice);
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    TEST_ASSERT_EQUAL(TAG_VALUE_CONFIRM, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(3, page_content.tagValueConfirm.tagValueList.nbPairs);
+    TEST_ASSERT_EQUAL_PTR(&QRCODE_ICON, page_content.tagValueConfirm.detailsButtonIcon);
+    TEST_ASSERT_NULL(page_content.tagValueConfirm.detailsButtonText);
+    TEST_ASSERT_EQUAL_STRING("Confirm", page_content.tagValueConfirm.confirmationText);
 }
 
 // ============================================================================
@@ -2945,6 +2971,120 @@ void test_generic_settings_title_keeps_back_arrow(void)
     TEST_ASSERT_EQUAL_INT(1, nb_rejects);
 }
 
+// Number of pages of a review of the first nbPairs pairs, with or without a title
+static uint8_t nbReviewPages(uint8_t nbPairs, const char *title)
+{
+    buildList(NB_PAIRS, false);
+    content.content.tagValueConfirm.tagValueList.nbPairs = nbPairs;
+    memset(&page_nav, 0, sizeof(page_nav));
+    nbgl_useCaseGenericReviewWithTitle(&contents, title, "Reject", onReject);
+    return page_nav.nbPages;
+}
+
+// The title header takes height from the pairs: some reviews need one more page with it
+void test_generic_review_with_title_counts_the_header(void)
+{
+    bool moreWithTitle = false;
+
+    for (uint8_t nbPairs = 1; nbPairs <= NB_PAIRS; nbPairs++) {
+        uint8_t withoutTitle = nbReviewPages(nbPairs, NULL);
+        uint8_t withTitle    = nbReviewPages(nbPairs, REVIEW_TITLE);
+
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT8(withoutTitle, withTitle);
+        moreWithTitle |= (withTitle > withoutTitle);
+    }
+    TEST_ASSERT_TRUE(moreWithTitle);
+}
+
+// height of a pair with a tag and a value on a single line each
+#define ONE_LINE_PAIR_HEIGHT (TEXT_HEIGHT + TAG_VALUE_INTERVALE + TEXT_HEIGHT)
+// height for the pairs of a page with a title
+#define TITLED_AREA_HEIGHT \
+    (TAG_VALUE_AREA_HEIGHT - (TOUCHABLE_HEADER_BAR_HEIGHT - SMALL_CENTERING_HEADER))
+
+// a CUSTOM_HEIGHT_TAG pair, then single line pairs
+static nbgl_contentTagValue_t custom_pairs[] = {
+    {.item = CUSTOM_HEIGHT_TAG, .value = "value"},
+    {.item = "Tag",             .value = "value"},
+    {.item = "Tag",             .value = "value"}
+};
+
+// Starts a review of the given pairs, with the given title and details button text
+static void startCustomReview(nbgl_contentTagValue_t *reviewPairs,
+                              uint8_t                 nbPairs,
+                              const char             *title,
+                              const char             *detailsText)
+{
+    memset(&content, 0, sizeof(content));
+    content.type                                         = TAG_VALUE_CONFIRM;
+    content.content.tagValueConfirm.tagValueList.pairs   = reviewPairs;
+    content.content.tagValueConfirm.tagValueList.nbPairs = nbPairs;
+    content.content.tagValueConfirm.detailsButtonText    = detailsText;
+    content.content.tagValueConfirm.detailsButtonToken   = CONFIRMATION_TOKEN + 1;
+    content.content.tagValueConfirm.confirmationText     = "Confirm";
+    content.content.tagValueConfirm.confirmationToken    = CONFIRMATION_TOKEN;
+    content.content.tagValueConfirm.cancelText           = "Cancel";
+    content.content.tagValueConfirm.cancelToken          = CANCEL_TOKEN;
+    contents.callbackCallNeeded                          = false;
+    contents.contentsList                                = &content;
+    contents.nbContents                                  = 1;
+    memset(&page_nav, 0, sizeof(page_nav));
+    nbgl_useCaseGenericReviewWithTitle(&contents, title, "Reject", onReject);
+}
+
+// Sets the custom tag so that the first 2 pairs of custom_pairs end 1 px before the given height,
+// the first one starting after the given margin
+static void fillWithFirst2Pairs(uint16_t height, uint16_t firstMargin)
+{
+    custom_tag_height = height - 1 - firstMargin - (TAG_VALUE_INTERVALE + TEXT_HEIGHT)
+                        - INTER_TAG_VALUE_MARGIN - ONE_LINE_PAIR_HEIGHT;
+}
+
+// Below the title separation line, the first pair is drawn after INTER_TAG_VALUE_MARGIN, not
+// PRE_TAG_VALUE_MARGIN
+void test_generic_review_with_title_counts_the_first_pair_margin(void)
+{
+    // the pairs fit to the pixel with the margin drawn
+    fillWithFirst2Pairs(TITLED_AREA_HEIGHT, INTER_TAG_VALUE_MARGIN);
+    startCustomReview(custom_pairs, 3, REVIEW_TITLE, NULL);
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(2, page_content.tagValueList.nbPairs);
+
+    // they would only fit with PRE_TAG_VALUE_MARGIN (smaller on this device)
+    TEST_ASSERT_GREATER_THAN_UINT16(PRE_TAG_VALUE_MARGIN, INTER_TAG_VALUE_MARGIN);
+    fillWithFirst2Pairs(TITLED_AREA_HEIGHT, PRE_TAG_VALUE_MARGIN);
+    startCustomReview(custom_pairs, 3, REVIEW_TITLE, NULL);
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueList.nbPairs);
+}
+
+// The details button of the last page is drawn above the confirmation one
+void test_generic_review_counts_the_details_button_with_the_confirmation(void)
+{
+    // the pairs fit to the pixel with the confirmation button alone
+    fillWithFirst2Pairs(TAG_VALUE_AREA_HEIGHT - UP_FOOTER_BUTTON_HEIGHT, PRE_TAG_VALUE_MARGIN);
+    startCustomReview(custom_pairs, 2, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(1, page_nav.nbPages);
+
+    startCustomReview(custom_pairs, 2, NULL, "Details");
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueList.nbPairs);
+}
+
+// The details button is only drawn in the last page: the pages before keep their full height
+void test_generic_review_details_button_keeps_the_previous_pages_full(void)
+{
+    fillWithFirst2Pairs(TAG_VALUE_AREA_HEIGHT, PRE_TAG_VALUE_MARGIN);
+    startCustomReview(custom_pairs, 3, NULL, NULL);
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(2, page_content.tagValueList.nbPairs);
+
+    startCustomReview(custom_pairs, 3, NULL, "Details");
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(2, page_content.tagValueList.nbPairs);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -2969,6 +3109,7 @@ int main(void)
     RUN_TEST(test_address_review_with_empty_list_is_displayed);
     RUN_TEST(test_address_review_without_list_is_displayed);
     RUN_TEST(test_address_review_is_rejected_without_callback);
+    RUN_TEST(test_address_review_keeps_fitting_extras_next_to_the_address);
     RUN_TEST(test_address_review_at_max_length_is_fully_displayed);
     RUN_TEST(test_address_review_over_max_length_is_rejected);
     RUN_TEST(test_address_review_with_overflowed_nb_pages_is_rejected);
@@ -3040,5 +3181,9 @@ int main(void)
     RUN_TEST(test_generic_review_with_title_has_no_back_arrow);
     RUN_TEST(test_generic_review_without_title_matches_legacy);
     RUN_TEST(test_generic_settings_title_keeps_back_arrow);
+    RUN_TEST(test_generic_review_with_title_counts_the_header);
+    RUN_TEST(test_generic_review_counts_the_details_button_with_the_confirmation);
+    RUN_TEST(test_generic_review_with_title_counts_the_first_pair_margin);
+    RUN_TEST(test_generic_review_details_button_keeps_the_previous_pages_full);
     return UNITY_END();
 }
