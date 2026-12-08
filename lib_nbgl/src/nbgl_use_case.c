@@ -1287,8 +1287,11 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
 
     pageContent->title            = pageTitle;
     pageContent->isTouchableTitle = false;
-    pageContent->titleToken       = QUIT_TOKEN;
     pageContent->tuneId           = TUNE_TAP_CASUAL;
+    // The back arrow in the title is the way out of pages without a quit button in the footer
+    // (settings). A review already has its reject button in the footer, so no arrow there.
+    pageContent->titleToken
+        = (navInfo.navWithButtons.quitText != NULL) ? NBGL_INVALID_TOKEN : QUIT_TOKEN;
 
     pageContent->type = p_content->type;
     switch (pageContent->type) {
@@ -4773,6 +4776,22 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
                                const char                   *rejectText,
                                nbgl_callback_t               rejectCallback)
 {
+    nbgl_useCaseGenericReviewWithTitle(contents, NULL, rejectText, rejectCallback);
+}
+
+/**
+ * @brief Same as @ref nbgl_useCaseGenericReview(), with a title in the header of every page.
+ *
+ * @param contents contents to be displayed
+ * @param title text of the header (no back arrow), or NULL for no header
+ * @param rejectText text to use in footer
+ * @param rejectCallback callback called when reject is pressed
+ */
+void nbgl_useCaseGenericReviewWithTitle(const nbgl_genericContents_t *contents,
+                                        const char                   *title,
+                                        const char                   *rejectText,
+                                        nbgl_callback_t               rejectCallback)
+{
     if (!isGenericContentsValid(contents)) {
         if (rejectCallback != NULL) {
             rejectCallback();
@@ -4784,7 +4803,7 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
     // memorize context
     onQuit                                = rejectCallback;
     navType                               = GENERIC_NAV;
-    pageTitle                             = NULL;
+    pageTitle                             = title;
     bundleNavContext.review.operationType = TYPE_OPERATION;
 
     memcpy(&genericContext.genericContents, contents, sizeof(nbgl_genericContents_t));
