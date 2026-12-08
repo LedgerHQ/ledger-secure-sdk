@@ -182,5 +182,265 @@ target's `replay.log`.
 `WORKERS` and `FUZZ_TIME` are the other two knobs. Each worker keeps a private corpus
 and they are merged at the end, so workers do not share finds during a run.
 
+@section fuzzing_run_sym Symbolic campaign (KLEE)
+
+`sym-campaign.sh` runs KLEE on every target with `symbolic = true`, turns its test
+cases back into harness inputs and replays them through the coverage binary, as
+`app-campaign.sh` does for libFuzzer. It needs the clang/llvm KLEE was built with:
+
+@verbatim
+LEDGER_SYM_TOOLCHAIN_BIN=/path/to/clang+llvm-13/bin LEDGER_SYM_MAX_TIME=600 \
+  "$BOLOS_SDK"/fuzzing/scripts/sym-campaign.sh --app-dir /path/to/app \
+  --seeds-from /path/to/app/.fuzz-artifacts/my-campaign sym-run
+@endverbatim
+
+Started from nothing, KLEE spends most of its time solving its way through the
+step framing and the TLV parser. `--seeds-from` starts it from the corpus of an
+`app-campaign.sh` run instead. On a sequence target each seed is one *window* of
+one corpus input: KLEE replays the input concretely, keeps one part of it
+symbolic, and forks only there.
+
+@verbatim
+            [prefix  env  header] [step 0] [step 1     ] [step 2] ...
+window 1:    concrete             concrete [P1 P2 body ] concrete
+                                            symbolic
+window env: [symbolic           ] concrete  concrete     concrete
+@endverbatim
+
+Selectors and lengths stay concrete in every window, so the steps after the
+window keep their place. With the default `LEDGER_SYM_SEED_WINDOWS=values`, the
+TLV framing of a command with a `[tlv.*]` grammar stays concrete too, and only
+the field values are symbolic:
+
+@verbatim
+metadata body:  [len 2][81 d2][01][00][81 d3][14][20 bytes] ...
+                        tag    len val tag    len val
+values window:                     sym              sym
+@endverbatim
+
+A symbolic tag or length makes KLEE fork inside the TLV parser on every field,
+and the seed rarely gets past it; a symbolic value makes it fork where the app
+reads the value. Values of the grammar's `nested` tags are split the same way
+(@ref man_tlv). `step` keeps the whole body symbolic instead. The seeds carry
+the window as a byte mask, which `absolution_sym_prepare()` in `fuzz_sequence.c`
+applies before the run starts.
+
+A window keeps at most `LEDGER_SYM_WINDOW_MAX` bytes (64): consecutive ones,
+from a point drawn with `LEDGER_SYM_SEED_SHUFFLE`. A body with no grammar, such
+as an RLP transaction, is a window of hundreds of bytes whose lengths are
+symbolic too. On app-ethereum, 18 of 54 windows were transactions of 296 to 649
+bytes; their copies of symbolic length took about 1750 s of solver time in each
+1800 s job, and no seed got through its session.
+
+An input with N steps gives up to N + 1 windows. The campaign first plans
+*directed* windows (`seed_frontier.py`): it replays the corpus through the
+coverage binary and lists the frontier, the branch sides no input takes while
+some input takes the other side of the same condition. Only the app's own files
+count: the SDK and the files the manifest's coverage `exclude_regexes` drop give
+no target. Sides that exactly the same inputs reach form one target; targets
+are served rarest first, one input each in turn. For each pick, replays of the
+session cut after each step find the step r that first evaluates the condition,
+and the windows of steps 0 to r become seeds:
+
+@verbatim
+            [step 0] [step 1] [step 2] [step 3] [step 4]
+pick:        w0       w1       w2       w3 r     not planned
+@endverbatim
+
+They are separate seeds, not one seed with every step symbolic: the value that
+decides a side is often set steps before the one that tests it, and a seed with
+all of them symbolic forks on every value before it gets there. On
+app-hyperliquid, the Testnet branches of builder-fee and abstraction signing
+(`action.c`) were never taken by an 82-minute libFuzzer campaign: the network
+byte is set in the metadata step and tested when signing, through a `select`
+that gives libFuzzer no coverage edge. Values windows on the steps up to signing
+took both within ten minutes; one seed per input with all those steps symbolic
+took neither.
+
+With `LEDGER_SYM_TAINT=1` (the default), a pick is one seed instead, with only
+the bytes its target depends on symbolic. `taint_build.py` builds the target
+with DataFlowSanitizer, and `taint_probe.py` replays the pick's input with the
+bytes of its windows labelled, to see which of them reach the target's
+comparisons. A target that only tests what a call returns gets the bytes the
+called functions compare, up to 3 calls deep:
+
+@verbatim
+target:  if (!is_zeroes_buffer(delegate, 20))   at the line: no byte, in the
+                                                call: delegate's 20 bytes
+seed:    [prefix env header] [step 0] [step 1: ... 20 bytes sym ...] [step 2]
+@endverbatim
+
+Lengths stay concrete in an aimed seed too, unless its target needs one. A
+target none of the window bytes reaches is probed again with the length
+prefixes and TLV lengths labelled as well, and gets a seed with them symbolic
+when its comparisons read at most 2 lengths. More is the parser's running
+offset, the sum of every length before it: on a copy of app-hyperliquid, a
+check on one order field's length read 12 to 48 of them, and with such seeds a
+5-minute run took 17 branch sides the corpus never takes instead of 23. A
+length is symbolic whole: on the seed, `p[0] == 0xAB && p[1] == 0xCD` over a
+2-byte length prefix only runs its first test.
+
+A target no byte reaches (a side decided by state), or one that depends on more
+than `LEDGER_SYM_WINDOW_MAX` bytes (through a hash, an allocator or a list
+walk), gets the step windows above. On app-ethereum, 242 of 294 picks were
+aimed, 73 of them through calls. The out-of-bounds read in `ui_gcs` needs 3
+bytes of one step to change; that seed, alone in KLEE, finds it in 17 s.
+
+`targets/<t>/klee-plan.json` lists each pick, its windows and the sides it aims
+at. The remaining seeds are drawn at random among the windows of every input,
+up to `LEDGER_SYM_MAX_SEEDS`; `targets/<t>/klee-seeds.txt` records the shuffle
+seed. Set the same `LEDGER_SYM_SEED_SHUFFLE` and `LEDGER_SYM_MAX_SEEDS` to repeat a
+campaign, or leave them unset so each run draws other windows.
+
+KLEE runs the seeds side by side, one instruction each in turn, for
+`LEDGER_SYM_SEED_TIME`, then searches from every state they left. A seed still
+running at that point is not lost: its state is searched like the others. A
+solver query stalls every seed of the run, though, and some windows (long order
+lists, for example) ask many. On app-hyperliquid, a 600 s run with 75 seeds
+spent 509 of its 685 s in the solver, got 5 of them through their session in
+the seed time, and took no Testnet side; with 30 seeds, all 30 got through. The default of 10 s of seed
+time per seed gives those 30.
+
+Aimed seeds fork early and often, so side by side they starve each other.
+`LEDGER_SYM_SEED_SLICE=N` (60 with taint aims) runs a job's seeds one at a time
+instead, in plan order, each alone in its own KLEE process for at most N
+seconds: half of it
+following the seed, the rest searching from the states it left. A seed whose
+states all end sooner hands its time to the next, until `LEDGER_SYM_MAX_TIME`
+is spent. The default seed count is then one per `LEDGER_SYM_SECONDS_PER_SEED`
+of the run time, more than fit; the last in plan order are left out. Each slice
+spends about 6 s loading the bitcode. On app-ethereum, from the same corpus,
+with 4 jobs of 1800 s:
+
+| Plan  | Seeds run                     | Frontier sides taken | Lines / branches | `ui_gcs` read |
+|-------|-------------------------------|----------------------|------------------|---------------|
+| windows | 360, side by side           | 37 of 1259           | 58.1% / 53.6%    | at 13 min |
+| taint   | 360, side by side           | 2                    | 42.9% / 37.7%    | missed |
+| taint   | 146 of 720, 60 s slices     | 62                   | 61.6% / 57.4%    | at 27 min |
+
+Side by side, 80 to 86 of each job's 90 aimed seeds had not finished their
+session at the end of the seed time. In slices, 58 of the 62 sides were the
+picks' own targets. When a crash comes depends on where its seed falls in the
+plan: the `ui_gcs` seed was 34th in its job. The windows run took 15 sides the
+sliced run did not, most of them in EIP-712 filtering.
+
+On app-hyperliquid, from the 3 h corpus, one sliced taint run of 1800 s took
+both Testnet sides within its first minute. Eight windows runs side by side
+took one each in 3 of the 8, and 4 more hours of libFuzzer took one.
+
+A seeded run writes a test only for the seeds' own states, the states that
+reached new code and the error paths: writing one for each of the thousands of
+states left at `--max-time` would outlast the watchdog. A branch side that only
+picks a value runs no new code: the Testnet ternary is a `select` in the
+bitcode, and its state gets a test only if it later reaches code no other state
+reached. Of two 30-seed runs that had the Testnet windows, one took a Testnet
+side; the other, run again with the same seeds, missed it again. Which inputs
+serve a target decides it, so leaving `LEDGER_SYM_SEED_SHUFFLE` unset lets each
+campaign try others.
+
+A seeded run starts `LEDGER_SYM_JOBS` KLEE processes per target, side by side,
+each for `LEDGER_SYM_MAX_TIME`. Each job gets the default seed count, so the plan
+grows with the jobs and serves more targets. A pick's windows stay in one job,
+and a window that keeps the solver busy stalls only its own job. Job k reads the
+seeds in `klee-seeds/<t>/<k>` of the build directory, gets
+`LEDGER_SYM_MAX_MEMORY_MB / LEDGER_SYM_JOBS` as `--max-memory`, and writes to
+`klee_out/<k>`; its tests come back as `targets/<t>/klee/j<k>-*`. Unseeded runs
+use one job, since every job would run the same search.
+
+Past the seeds, a loop over symbolic bytes forks at each byte. On app-ethereum,
+the zero-stripping loops over calldata chunks made 99% of a job's forks: the job
+grew to 65,000 states, reached `--max-memory`, and from then on KLEE killed
+states at random. The defaults' `--max-static-fork-pct=0.1` makes an instruction
+that has made over 10% of the forks follow one side; seed replays are exempt. In
+three 30 min runs of that job, it stayed under 3,300 states and 0.8 GB, ran twice
+the instructions, and found an overflow each time, where 2 uncapped runs missed it.
+
+`--optimize` also inlines every function that has one caller, so each command
+handler ends up inside the APDU dispatcher, and every forked state copies that
+one big frame's registers. On app-ethereum the dispatcher grew from 326 to
+11,530 instructions, and a job that kept 12,000 states waiting on the solver
+used 160 to 170 KB per state and reached its 2 GB at about 40 min. The defaults'
+`--inline-threshold=-5000` inlines only single-caller functions of up to about
+2,000 instructions: 70 KB per state, under 0.8 GB at 60 min, and 86% of the
+instructions of full inlining in the fastest job. That scan also found one more
+narrowing bug. `--disable-inlining` uses less memory still, but made the
+fastest job 7.6 times slower.
+
+KLEE uses one core, but two jobs on the threads of one core share it. On a
+laptop CPU with 4 cores of 2 threads, 600 s runs on app-hyperliquid gave:
+
+| Jobs | Seeds | Instructions per job | Branch sides | Sides the corpus lacks |
+|------|-------|----------------------|--------------|------------------------|
+| 1    | 30    | 167 M                | 726          | 1 |
+| 4    | 120   | 138 to 176 M         | 835          | 1 |
+| 8    | 240   | 59 to 66 M           | 861          | 3 |
+
+Each of the 8 jobs left most of its seeds unfinished at the end of the seed
+time; it still reached the most, because it had twice the seeds of 4 jobs. Use
+at most one job per physical core, and give more seed time per seed
+(`LEDGER_SYM_SECONDS_PER_SEED`) to go beyond.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `LEDGER_SYM_TOOLCHAIN_BIN`    | required | clang/llvm bin dir matching KLEE |
+| `LEDGER_SYM_MAX_TIME`         | `300` | KLEE run time per target, in seconds |
+| `LEDGER_SYM_SEED_TIME`        | half of `LEDGER_SYM_MAX_TIME`, or of the slice | Seconds KLEE follows the seeds |
+| `LEDGER_SYM_JOBS`             | CPUs, at most `FUZZ_DEFAULT_WORKERS` (`2`) | KLEE processes per target, with `--seeds-from` |
+| `LEDGER_SYM_SEED_SLICE`       | `60` with `LEDGER_SYM_TAINT=1`, else `0` | Seconds each seed runs alone, one after another; `0`: a job runs its seeds side by side |
+| `LEDGER_SYM_MAX_SEEDS`        | jobs × seed time (run time with slices) / `LEDGER_SYM_SECONDS_PER_SEED` | Seeds per target, split between its jobs |
+| `LEDGER_SYM_SECONDS_PER_SEED` | `10` | Seed time per seed and job, for the default above |
+| `LEDGER_SYM_SEED_SHUFFLE`     | new per run | Random seed that draws the seeds |
+| `LEDGER_SYM_SEED_WINDOWS`     | `values` | `step`: the whole body symbolic; `off`: each seed is a whole input, all of it symbolic |
+| `LEDGER_SYM_WINDOW_MAX`       | `64` | Symbolic bytes kept per window; `0`: all |
+| `LEDGER_SYM_DIRECTED_SEEDS`   | `LEDGER_SYM_MAX_SEEDS` | How many seeds are directed windows; `0`: all drawn at random |
+| `LEDGER_SYM_TAINT`            | `1` | Aim each pick at the bytes its target depends on; `0`: step windows only |
+| `LEDGER_SYM_KLEE_ARGS`        | SDK defaults | KLEE flags replacing `LEDGER_SYM_KLEE_DEFAULT_ARGS` and the per-job `--max-memory` |
+
+Planning replays every corpus input once, plus each pick's session once per
+step: about a minute for 1200 inputs on 8 cores.
+
+A seed replays corpus steps, so the replayed coverage of a seeded run is mostly
+the corpus's own. Compare the KLEE run against the corpus to see what KLEE added.
+
+@subsection fuzzing_run_sym_vs_fuzz KLEE or more fuzzing
+
+On app-hyperliquid and the laptop above, a 3 h libFuzzer campaign with 4
+workers (F1) resumed from the 82-minute corpus. The next 4 hours then went
+either to 8 KLEE campaigns of 30 min seeded from F1, with 4 jobs and a new
+shuffle each, or to 4 more hours of libFuzzer from F1's corpus (F2). Every run
+was replayed through the same coverage binary:
+
+| Run | Branch sides |
+|-----|--------------|
+| 82-minute corpus            | 920 |
+| F1                          | 922 |
+| F2                          | 923 |
+| One KLEE campaign           | 851 to 860 |
+| The 8 KLEE campaigns        | 893 |
+| F1 and the 8 KLEE campaigns | 924 |
+
+The KLEE campaigns added two sides to F1, the Testnet sides of builder-fee and
+abstraction signing; F2 added only the second. Given hours, libFuzzer reached
+all but one of the sides that only KLEE had taken from the 82-minute corpus:
+
+| Side | libFuzzer | KLEE campaigns that took it |
+|------|-----------|-----------------------------|
+| Stop-loss order without take-profit (`op_order.c`) | by the end of F1, 4.4 h of fuzzing in all | 5 of 8 |
+| Abstraction signing on Testnet (`action.c:371`)    | by the end of F2, 8.4 h                   | 1 of 8 |
+| Builder-fee signing on Testnet (`action.c:358`)    | not in 8.4 h                              | 2 of 8 |
+
+No single campaign took all three: which inputs serve a target decides it, so
+the eight shuffles together did what one could not. Each 30-minute campaign
+took about 34 minutes with planning and replay.
+
+In 5 of the 32 jobs, a window kept the solver busy for the whole seed time:
+those jobs ran 128 to 143 M instructions, against 331 to 969 M for the others,
+and left 71 to 82 of their 90 seeds unfinished.
+
+Neither found a bug: no crash in 7 h of libFuzzer, no KLEE error path, and the
+6642 KLEE tests replayed without a failure. The only sanitizer report was a
+deliberate unsigned negation in `op_update_margin.c`, as the warning in
+@ref fuzzing_run_output predicts.
+
 
 */

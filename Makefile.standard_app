@@ -178,6 +178,14 @@ ifeq ($(ENABLE_PKI_LIBRARY), 1)
 endif
 
 #####################################################################
+#                                RSA                                #
+#####################################################################
+# Sources are added by Makefile.rules when HAVE_RSA is defined.
+ifeq ($(ENABLE_RSA), 1)
+    DEFINES += HAVE_RSA
+endif
+
+#####################################################################
 #                              APP STORAGE                          #
 #####################################################################
 ifeq ($(ENABLE_APP_STORAGE), 1)
@@ -325,6 +333,10 @@ ifeq ($(ENABLE_USB_CCID), 1)
     DEFINES += HAVE_CCID_USB
     SDK_SOURCE_PATH += lib_ccid
     SDK_SOURCE_PATH += lib_stusb_impl
+endif
+
+ifeq ($(ENABLE_USB_HIDKBD), 1)
+    DEFINES += HAVE_USB_HIDKBD
 endif
 
 ifneq ($(DISABLE_STANDARD_BAGL_UX_FLOW), 1)

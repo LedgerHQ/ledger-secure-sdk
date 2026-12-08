@@ -148,6 +148,27 @@ static inline uint8_t fuzz_pick_p(const uint8_t *values, uint8_t count, uint8_t 
     return values[raw % count];
 }
 
+#if defined(ABSOLUTION_KLEE)
+uint64_t klee_get_value_i64(uint64_t expr);
+void     klee_assume(uintptr_t condition);
+
+/**
+ * @brief Returns @p v. Under KLEE, one concrete value for it on this path.
+ *
+ * A concrete @p v costs nothing, and the optimizer cannot see through the call.
+ * A symbolic one is fixed: klee_get_value() forks one path per value the seeds
+ * hold, or picks one value without seeds.
+ */
+static inline size_t fuzz_sym_concrete(size_t v)
+{
+    const uint64_t c = klee_get_value_i64(v);
+    klee_assume(v == c);
+    return (size_t) c;
+}
+#else
+#define fuzz_sym_concrete(v) (v)
+#endif
+
 /** @brief Where one step sits in the input. */
 typedef struct {
     const fuzz_cmd_t *spec;       ///< NULL on the raw lane.
@@ -169,7 +190,18 @@ static inline size_t fuzz_frame_head(uint8_t sel, fuzz_frame_t *f)
         f->len_bytes = 1;
         return 255;
     }
-    f->spec      = &fuzz_cmd_table[sel % fuzz_cmd_count];
+    /* Compare instead of indexing: under KLEE a symbolic index into the
+     * table is a symbolic pointer the solver must resolve on every use;
+     * this forks once per command and keeps each path's spec concrete.
+     * The opaque compare stops KLEE's --optimize from replacing i by idx
+     * and folding the loop back into fuzz_cmd_table[idx]. */
+    size_t idx = sel % fuzz_cmd_count;
+    for (size_t i = 0; i < fuzz_cmd_count; i++) {
+        if (fuzz_sym_concrete(i) == idx) {
+            f->spec = &fuzz_cmd_table[i];
+            break;
+        }
+    }
     f->len_off   = 3;
     f->len_bytes = (f->spec->max_len > 255) ? 2 : 1;
     return f->spec->max_len;

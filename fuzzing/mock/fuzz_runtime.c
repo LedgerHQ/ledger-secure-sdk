@@ -13,6 +13,7 @@
 #include <stdlib.h>
 
 #include "exceptions.h"
+#include "fuzz_secret.h"
 #include "os_io.h"  // os_io_tx_cmd
 #include "os_task.h"
 #include "main_std_app.h"  // NORETURN app_exit()
@@ -45,6 +46,9 @@ static uint16_t fuzz_io_sw = SWO_NO_RESPONSE;
  * io_legacy_apdu_tx() -> os_io_tx_cmd()), so the SW is known even when the
  * app's dispatcher returns a byte length, or nothing because a review callback
  * replied. Replaces the generated weak stub, which also returned 0.
+ *
+ * The secret-flow check sees the bytes actually sent, from whichever buffer,
+ * before the app erases them or unwinds.
  */
 int os_io_tx_cmd(uint8_t        type,
                  const uint8_t *buffer,
@@ -53,6 +57,7 @@ int os_io_tx_cmd(uint8_t        type,
 {
     (void) type;
     (void) timeout_ms;
+    fuzz_secret_check_buffer("the APDU response", buffer, length);
     if (buffer != NULL && length >= 2) {
         fuzz_io_sw = (uint16_t) ((buffer[length - 2] << 8) | buffer[length - 1]);
     }

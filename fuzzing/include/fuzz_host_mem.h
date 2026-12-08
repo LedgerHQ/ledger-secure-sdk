@@ -9,7 +9,7 @@
  * would lose those blocks, and a sampled table would let the fuzzer forge the
  * pointers that reach free(). So the table is a local static of
  * fuzz_host_mem_chunks() in fuzzing/src/fuzz_host_mem.c, a harness-side file
- * linked into <target>_hostmem only and never sampled.
+ * linked into <target>_hostmem and sym_<target> only and never sampled.
  */
 
 #include <stddef.h>
