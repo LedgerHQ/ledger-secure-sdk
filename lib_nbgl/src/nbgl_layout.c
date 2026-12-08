@@ -2466,7 +2466,7 @@ int nbgl_layoutAddButton(nbgl_layout_t *layout, const nbgl_layoutButton_t *butto
     }
 
     button->obj.alignmentMarginX = BORDER_MARGIN;
-    button->obj.alignmentMarginY = 12;
+    button->obj.alignmentMarginY = BUTTON_MARGIN_Y;
     button->obj.alignment        = NO_ALIGNMENT;
     if (buttonInfo->style == BLACK_BACKGROUND) {
         button->innerColor      = BLACK;

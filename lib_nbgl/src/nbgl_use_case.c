@@ -2403,7 +2403,9 @@ static uint16_t getTagValueHeight(const nbgl_contentTagValue_t *pair,
  * @param startIndex first index to consider in \b tagValueList (relative to the startIndex of
  *        \b tagValueList when its pairs are retrieved with its callback)
  * @param isSkippable if true, a skip header is added
+ * @param withTitle if true, a title header is added
  * @param hasConfirmationButton if true, a confirmation button is added at last page
+ * @param hasDetailsButton if true, a details button is added
  * @param requireSpecificDisplay (output) set to true if the tag/value needs a specific display:
  *        - centeredInfo flag is enabled
  *        - the tag/value doesn't fit in a page
@@ -2413,6 +2415,7 @@ static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
                                     const nbgl_contentTagValueList_t *tagValueList,
                                     uint8_t                           startIndex,
                                     bool                              isSkippable,
+                                    bool                              withTitle,
                                     bool                              hasConfirmationButton,
                                     bool                              hasDetailsButton,
                                     bool                             *requireSpecificDisplay)
@@ -2421,10 +2424,15 @@ static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
     uint16_t currentHeight   = PRE_TAG_VALUE_MARGIN;  // upper margin
     uint16_t maxUsableHeight = TAG_VALUE_AREA_HEIGHT;
 
-    // if the review is skippable, it means that there is less height for tag/value pairs
-    // the small centering header becomes a touchable header
-    if (isSkippable) {
+    // if the review is skippable or has a title, it means that there is less height for tag/value
+    // pairs: the small centering header becomes a touchable header
+    if (isSkippable || withTitle) {
         maxUsableHeight -= TOUCHABLE_HEADER_BAR_HEIGHT - SMALL_CENTERING_HEADER;
+    }
+    // the title header has a separation line, after which nbgl_layoutAddTagValueList() puts
+    // INTER_TAG_VALUE_MARGIN above the first pair
+    if (withTitle) {
+        currentHeight = INTER_TAG_VALUE_MARGIN;
     }
 
     *requireSpecificDisplay = false;
@@ -2500,12 +2508,17 @@ static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
     // pair must still occupy this page and will be truncated at display time)
     if (hasConfirmationButton && (nbPairsInPage == nbPairs)) {
         maxUsableHeight -= UP_FOOTER_BUTTON_HEIGHT;
+        // a details button is drawn above the confirmation one
+        if (hasDetailsButton) {
+            maxUsableHeight -= SMALL_BUTTON_HEIGHT + BUTTON_MARGIN_Y;
+        }
         if ((currentHeight > maxUsableHeight) && (nbPairsInPage > 1)) {
             nbPairsInPage--;
         }
     }
-    // do the same with just a details button
-    else if (hasDetailsButton) {
+    // do the same with just a details button (the pages before the last one of a TAG_VALUE_CONFIRM
+    // are drawn without it)
+    else if (hasDetailsButton && !hasConfirmationButton) {
         maxUsableHeight -= (SMALL_BUTTON_RADIUS * 2);
         if ((currentHeight > maxUsableHeight) && (nbPairsInPage > 1)) {
             nbPairsInPage--;
@@ -2640,17 +2653,25 @@ static uint8_t getNbPagesForContent(const nbgl_content_t *content,
         // if the current page is not the first one (or last), a navigation bar exists
         bool hasNav = !isLast || (pageIdxStart > 0) || (elemIdx > 0);
         if (content->type == TAG_VALUE_LIST) {
-            nbElementsInPage = getNbTagValuesInPage(
-                nbElements, &drawnList, elemIdx, isSkippable, false, false, &flag);
-        }
-        else if (content->type == TAG_VALUE_CONFIRM) {
             nbElementsInPage = getNbTagValuesInPage(nbElements,
-                                                    &content->content.tagValueConfirm.tagValueList,
+                                                    &drawnList,
                                                     elemIdx,
                                                     isSkippable,
-                                                    isLast,
-                                                    !isLast,
+                                                    pageTitle != NULL,
+                                                    false,
+                                                    false,
                                                     &flag);
+        }
+        else if (content->type == TAG_VALUE_CONFIRM) {
+            nbElementsInPage = getNbTagValuesInPage(
+                nbElements,
+                &content->content.tagValueConfirm.tagValueList,
+                elemIdx,
+                isSkippable,
+                pageTitle != NULL,
+                isLast,
+                !isLast || (content->content.tagValueConfirm.detailsButtonText != NULL),
+                &flag);
         }
         else if (content->type == INFOS_LIST) {
             nbElementsInPage
@@ -2776,9 +2797,10 @@ static void prepareAddressConfirmationPages(const char                       *ad
         tmpList.nbPairs = addressConfirmationContext.nbPairs;
         tmpList.pairs   = addressConfirmationContext.tagValuePairs;
         // the page is drawn with smallCaseForValue set to false (see below)
-        tmpList.smallCaseForValue          = false;
+        tmpList.smallCaseForValue = false;
+        // the QR icon sits next to "Confirm", in the same footer row: no extra height
         addressConfirmationContext.nbPairs = getNbTagValuesInPage(
-            addressConfirmationContext.nbPairs, &tmpList, 0, false, true, true, &flag);
+            addressConfirmationContext.nbPairs, &tmpList, 0, false, false, true, false, &flag);
         // if they don't all fit, keep only the address
         if (tmpList.nbPairs > addressConfirmationContext.nbPairs) {
             addressConfirmationContext.nbPairs = 1;
@@ -3683,7 +3705,7 @@ uint8_t nbgl_useCaseGetNbTagValuesInPage(uint8_t                           nbPai
                                          bool                             *requireSpecificDisplay)
 {
     return getNbTagValuesInPage(
-        nbPairs, tagValueList, startIndex, false, false, false, requireSpecificDisplay);
+        nbPairs, tagValueList, startIndex, false, false, false, false, requireSpecificDisplay);
 }
 
 /**
