@@ -250,7 +250,8 @@ ledger_app(
 | `APP_STORAGE_SIZE`| Application storage size in bytes, with `FEATURES APP_STORAGE`       |
 | `EXCLUDE_SOURCES` | Sources left out of `app`                                            |
 | `INCLUDE_DIRS`    | Extra include directories                                            |
-| `CURVES`, `PATHS` | Derivation curves and paths, required for a device build             |
+| `CURVES`          | Derivation curves, required for a device build                       |
+| `PATHS`           | Derivation paths, none by default                                    |
 
 Paths are relative to the app root. A `PERMISSIONS`, `FEATURES` or `DISABLE` name with
 no matching SDK option fails the configure step.
