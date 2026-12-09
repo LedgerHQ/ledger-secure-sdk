@@ -97,12 +97,17 @@ if(DEBUG_OVER_USB)
     endif()
 endif()
 
+# TODO(apollo): no USB device identity
+if("${TARGET}" STREQUAL "apollo" AND DISABLE_OS_IO_STACK_USE)
+    message(FATAL_ERROR "apollo does not support the application-side USB stack (DISABLE_OS_IO_STACK_USE, DEBUG_OVER_USB)")
+endif()
+
 if(ENABLE_ADDRESS_BOOK)
     set(ENABLE_TLV_LIBRARY ON)
 endif()
 
 set(LEDGER_FEATURE_TX_CHECK OFF)
-if(ENABLE_TX_CHECK AND NOT LEDGER_TARGET_IS_NANO)
+if(ENABLE_TX_CHECK AND NOT LEDGER_TARGET_IS_NANO AND NOT "${TARGET}" STREQUAL "apollo")
     set(LEDGER_FEATURE_TX_CHECK ON)
     set(ENABLE_TLV_LIBRARY ON)
     set(ENABLE_PKI_LIBRARY ON)

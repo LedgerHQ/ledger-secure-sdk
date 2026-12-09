@@ -41,7 +41,7 @@
       "name": "ledger-app-cm35p",
       "hidden": true,
       "inherits": "ledger-base",
-      "description": "Cortex-M35P device app (stax, flex, nanos2, apex_p, apex_m).",
+      "description": "Cortex-M35P device app (stax, flex, nanos2, apex_p, apex_m, apollo).",
       "toolchainFile": "$env{BOLOS_SDK}/cmake/toolchains/toolchain_clang_cm35p.cmake",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
@@ -134,6 +134,21 @@
       }
     },
     {
+      "name": "ledger-target-apollo",
+      "hidden": true,
+      "description": "apollo device description, from the apollo block of Makefile.defines; LEDGER_TARGET_APP_DEFS only apply to the app sources.",
+      "cacheVariables": {
+        "TARGET": "apollo",
+        "LEDGER_TARGET_DEFS": "HAVE_BAGL_FONT_INTER_MEDIUM_36PX;HAVE_BAGL_FONT_INTER_REGULAR_28PX;HAVE_BAGL_FONT_INTER_SEMIBOLD_28PX;HAVE_NBGL;HAVE_SE_TOUCH;NBGL_NO_HOME;NBGL_PAGE;NBGL_USE_CASE;SCREEN_SIZE_WALLET",
+        "LEDGER_TARGET_APP_DEFS": "NBGL_USE_CASE_ONLY",
+        "LEDGER_TARGET_GLYPH_DIRS": "wallet;64px;40px",
+        "LEDGER_TARGET_IS_NANO": "OFF",
+        "LEDGER_TARGET_HAS_BLE": "OFF",
+        "LEDGER_TARGET_HAS_NFC": "OFF",
+        "LEDGER_TARGET_HAS_QRCODE": "ON"
+      }
+    },
+    {
       "name": "ledger-target-nanox",
       "hidden": true,
       "description": "nanox device description, from the nanox block of Makefile.defines, USE_NBGL=1 branch.",
@@ -185,6 +200,14 @@
       "inherits": [
         "ledger-app-cm35p",
         "ledger-target-apex_m"
+      ]
+    },
+    {
+      "name": "ledger-apollo",
+      "hidden": true,
+      "inherits": [
+        "ledger-app-cm35p",
+        "ledger-target-apollo"
       ]
     },
     {
