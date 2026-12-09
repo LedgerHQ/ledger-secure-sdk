@@ -14,7 +14,7 @@ endforeach()
 # Macro, so that the SDK inputs and the coverage flags land in the app directory.
 macro(ledger_app)
     set(_ledger_app_icons ICON_NANOX ICON_NANOS2 ICON_STAX ICON_FLEX ICON_APEX_P ICON_APEX_M)
-    cmake_parse_arguments(_LEDGER_APP "" "NAME;VARIANT_PARAM;GLYPHS_DIR;ICON_HOME_NANO;CUSTOM_APP_FLAGS;APP_STORAGE_SIZE;${_ledger_app_icons}"
+    cmake_parse_arguments(_LEDGER_APP "" "NAME;AUTHOR;COPYRIGHT;VERSION_SUFFIX;VARIANT_PARAM;GLYPHS_DIR;ICON_HOME_NANO;CUSTOM_APP_FLAGS;APP_STORAGE_SIZE;${_ledger_app_icons}"
                           "VARIANTS;PERMISSIONS;FEATURES;DISABLE;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS" ${ARGN})
     if(_LEDGER_APP_UNPARSED_ARGUMENTS)
         message(WARNING "ledger_app: ignored arguments: ${_LEDGER_APP_UNPARSED_ARGUMENTS}")
@@ -36,6 +36,9 @@ macro(ledger_app)
 
     # Read by the SDK, so set before adding it.
     set(LEDGER_APPNAME "${_LEDGER_APP_NAME}")
+    set(LEDGER_APP_AUTHOR "${_LEDGER_APP_AUTHOR}")
+    set(LEDGER_APP_COPYRIGHT "${_LEDGER_APP_COPYRIGHT}")
+    set(LEDGER_APP_VERSION_SUFFIX "${_LEDGER_APP_VERSION_SUFFIX}")
     foreach(_icon IN LISTS _ledger_app_icons)
         if(_LEDGER_APP_${_icon})
             string(REPLACE ICON_ "" _target ${_icon})

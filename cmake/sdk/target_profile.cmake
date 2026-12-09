@@ -17,7 +17,10 @@ string(REGEX MATCH "[0-9]+" _api_level "${_api_level_line}")
 set(LEDGER_API_LEVEL ${_api_level} CACHE STRING "API level exposed to the app")
 set(LEDGER_APPVERSION ""   CACHE STRING "Application version string")
 if(NOT LEDGER_APPVERSION)
-    set(LEDGER_APPVERSION "${CMAKE_PROJECT_VERSION}")
+    if(NOT "${LEDGER_APP_VERSION_SUFFIX}" MATCHES "^([-+][0-9A-Za-z.+-]+)?$")
+        message(FATAL_ERROR "ledger_app: invalid VERSION_SUFFIX '${LEDGER_APP_VERSION_SUFFIX}', must start with '-' or '+', then [0-9A-Za-z.+-]")
+    endif()
+    set(LEDGER_APPVERSION "${CMAKE_PROJECT_VERSION}${LEDGER_APP_VERSION_SUFFIX}")
 endif()
 # Resolved value, for ledger_app() which runs in the app scope.
 set(LEDGER_APP_VERSION "${LEDGER_APPVERSION}" CACHE INTERNAL "Application version")
@@ -243,16 +246,46 @@ if(LEDGER_APPVERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
         PATCH_VERSION=${CMAKE_MATCH_3})
 endif()
 
-# Apps only: the SDK built alone has no manifest.
+# Apps only: set by ledger_app().
 if(NOT ledger-secure-sdk_IS_TOP_LEVEL)
-    include(${CMAKE_CURRENT_LIST_DIR}/../app/manifest.cmake)
-    ledger_app_manifest_read(metadata author _author)
-    list(APPEND LEDGER_APP_DEFS APP_METADATA_AUTHOR="${_author}")
-    ledger_app_manifest_read(metadata copyright _copyright OPTIONAL)
-    if(NOT DEFINED _copyright)
-        set(_copyright "unknown")
+    # Any owner: safe.directory matches the repository root, not the app directory.
+    set(_app_git ${GIT_EXECUTABLE} -c "safe.directory=*" -C "${CMAKE_SOURCE_DIR}")
+    set(_author "${LEDGER_APP_AUTHOR}")
+    if("${_author}" STREQUAL "")
+        message(WARNING "ledger_app: no AUTHOR, APP_METADATA_AUTHOR is \"unknown\"")
+        set(_author "unknown")
     endif()
-    list(APPEND LEDGER_APP_DEFS APP_METADATA_COPYRIGHT="${_copyright}")
+    if("${LEDGER_APP_COPYRIGHT}" STREQUAL "")
+        message(WARNING "ledger_app: no COPYRIGHT, APP_METADATA_COPYRIGHT is \"unknown\"")
+        set(_copyright "unknown")
+    else()
+        # Reproducible: SOURCE_DATE_EPOCH, else the app HEAD commit year.
+        if(NOT "$ENV{SOURCE_DATE_EPOCH}" STREQUAL "")
+            string(TIMESTAMP _year "%Y" UTC)
+            set(_git_result 0)
+        else()
+            execute_process(COMMAND ${_app_git} show -s --format=%cd --date=format:%Y HEAD
+                            OUTPUT_VARIABLE _year OUTPUT_STRIP_TRAILING_WHITESPACE
+                            RESULT_VARIABLE _git_result ERROR_QUIET)
+        endif()
+        if(NOT _git_result EQUAL 0 OR NOT _year MATCHES "^[0-9][0-9][0-9][0-9]$")
+            message(FATAL_ERROR "ledger_app: COPYRIGHT needs the app git repository, "
+                                "or SOURCE_DATE_EPOCH, for the copyright year")
+        endif()
+        set(_copyright "(c) ${_year} ${LEDGER_APP_COPYRIGHT}")
+    endif()
+    list(APPEND LEDGER_APP_DEFS
+        APP_METADATA_AUTHOR="${_author}"
+        APP_METADATA_COPYRIGHT="${_copyright}")
+    if(LEDGER_APPVERSION MATCHES "-")
+        execute_process(COMMAND ${_app_git} rev-parse --short HEAD
+                        OUTPUT_VARIABLE _commit OUTPUT_STRIP_TRAILING_WHITESPACE
+                        RESULT_VARIABLE _git_result ERROR_QUIET)
+        if(NOT _git_result EQUAL 0 OR "${_commit}" STREQUAL "")
+            message(FATAL_ERROR "ledger_app: version '${LEDGER_APPVERSION}' needs the app git repository for GIT_COMMIT")
+        endif()
+        list(APPEND LEDGER_APP_DEFS DEV_VERSION GIT_COMMIT="${_commit}")
+    endif()
 endif()
 
 # Address book needs a larger buffer
