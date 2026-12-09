@@ -10,7 +10,8 @@
     { "name": "stax",   "inherits": "ledger-stax" },
     { "name": "flex",   "inherits": "ledger-flex" },
     { "name": "apex_p", "inherits": "ledger-apex_p" },
-    { "name": "apex_m", "inherits": "ledger-apex_m" }
+    { "name": "apex_m", "inherits": "ledger-apex_m" },
+    { "name": "apollo", "inherits": "ledger-apollo" }
   ],
   "buildPresets": [
     { "name": "unit-tests", "configurePreset": "unit-tests" },
@@ -19,7 +20,8 @@
     { "name": "stax",   "configurePreset": "stax" },
     { "name": "flex",   "configurePreset": "flex" },
     { "name": "apex_p", "configurePreset": "apex_p" },
-    { "name": "apex_m", "configurePreset": "apex_m" }
+    { "name": "apex_m", "configurePreset": "apex_m" },
+    { "name": "apollo", "configurePreset": "apollo" }
   ],
   "testPresets": [
     { "name": "unit-tests", "inherits": "ledger-ut", "configurePreset": "unit-tests" }
