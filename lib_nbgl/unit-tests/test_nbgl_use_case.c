@@ -3085,6 +3085,204 @@ void test_generic_review_details_button_keeps_the_previous_pages_full(void)
     TEST_ASSERT_EQUAL_UINT8(2, page_content.tagValueList.nbPairs);
 }
 
+// #135: the last pair, alone and too tall to share its page with the buttons, is drawn in a page of
+// its own, and the buttons in the next one
+
+// Sets the custom tag so that the custom pair alone ends 1 px before the end of a page without
+// title
+static void fillWithCustomPair(void)
+{
+    custom_tag_height
+        = TAG_VALUE_AREA_HEIGHT - 1 - PRE_TAG_VALUE_MARGIN - (TAG_VALUE_INTERVALE + TEXT_HEIGHT);
+}
+
+static void assertPairPage(nbgl_contentTagValue_t *pair)
+{
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueList.nbPairs);
+    TEST_ASSERT_EQUAL_PTR(pair, page_content.tagValueList.pairs);
+}
+
+static void assertButtonsPage(void)
+{
+    TEST_ASSERT_EQUAL(TAG_VALUE_CONFIRM, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(0, page_content.tagValueConfirm.tagValueList.nbPairs);
+    TEST_ASSERT_EQUAL_STRING("Confirm", page_content.tagValueConfirm.confirmationText);
+}
+
+void test_generic_review_lone_last_pair_too_tall_for_the_buttons(void)
+{
+    fillWithCustomPair();
+    startCustomReview(custom_pairs, 1, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    assertPairPage(&custom_pairs[0]);
+
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    assertButtonsPage();
+
+    page_callback(page_nav.navWithButtons.navToken, 0);
+    assertPairPage(&custom_pairs[0]);
+}
+
+void test_generic_review_lone_last_pair_too_tall_for_the_page(void)
+{
+    nbgl_contentTagValue_t longPair = {.item = "Tag", .value = LONG_VALUE};
+
+    startCustomReview(&longPair, 1, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    TEST_ASSERT_EQUAL(TAG_VALUE_DETAILS, page_content.type);
+    TEST_ASSERT_EQUAL_STRING("More", page_content.tagValueDetails.detailsButtonText);
+
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    assertButtonsPage();
+}
+
+void test_generic_review_lone_last_pair_after_other_pages(void)
+{
+    nbgl_contentTagValue_t twoPairs[] = {
+        {.item = "Tag",             .value = "value"},
+        {.item = CUSTOM_HEIGHT_TAG, .value = "value"}
+    };
+
+    fillWithCustomPair();
+    startCustomReview(twoPairs, 2, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(3, page_nav.nbPages);
+    assertPairPage(&twoPairs[0]);
+
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    assertPairPage(&twoPairs[1]);
+    page_callback(page_nav.navWithButtons.navToken, 2);
+    assertButtonsPage();
+
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    assertPairPage(&twoPairs[1]);
+    page_callback(page_nav.navWithButtons.navToken, 0);
+    assertPairPage(&twoPairs[0]);
+}
+
+// The "More" page of a pair alone in its page leaves room for the button, below a title too
+void test_generic_review_lone_last_pair_more_button_fits_below_a_title(void)
+{
+    nbgl_contentTagValue_t longPair = {.item = CUSTOM_HEIGHT_TAG, .value = LONG_VALUE};
+    uint16_t               pairHeightWithoutValue = 4 * TEXT_HEIGHT + TAG_VALUE_INTERVALE;
+    uint16_t               buttonHeight           = SMALL_BUTTON_HEIGHT + BUTTON_MARGIN_Y;
+
+    // with the review limit, the button would be drawn under the footer
+    TEST_ASSERT_GREATER_THAN_UINT16(
+        TITLED_AREA_HEIGHT,
+        INTER_TAG_VALUE_MARGIN + pairHeightWithoutValue
+            + (NB_MAX_LINES_IN_REVIEW - NB_LINES_FOR_DETAILS_BUTTON) * TEXT_HEIGHT + buttonHeight);
+
+    custom_tag_height = 4 * TEXT_HEIGHT;
+    startCustomReview(&longPair, 1, REVIEW_TITLE, NULL);
+    TEST_ASSERT_EQUAL(TAG_VALUE_DETAILS, page_content.type);
+    uint8_t nbLines = page_content.tagValueDetails.tagValueList.nbMaxLinesForValue
+                      - NB_LINES_FOR_DETAILS_BUTTON;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT8(1, nbLines);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT16(
+        TITLED_AREA_HEIGHT,
+        INTER_TAG_VALUE_MARGIN + pairHeightWithoutValue + nbLines * TEXT_HEIGHT + buttonHeight);
+
+    // the review limit is kept when it fits
+    nbgl_contentTagValue_t shortTagPair = {.item = "Tag", .value = LONG_VALUE};
+    startCustomReview(&shortTagPair, 1, NULL, NULL);
+    TEST_ASSERT_EQUAL(TAG_VALUE_DETAILS, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(NB_MAX_LINES_IN_REVIEW,
+                            page_content.tagValueDetails.tagValueList.nbMaxLinesForValue);
+}
+
+// a pair per page, the last one too tall to share its page with the buttons
+static nbgl_contentTagValue_t one_pair_per_page[UINT8_MAX];
+
+static void startOnePairPerPageReview(uint8_t nbPairs)
+{
+    for (uint8_t i = 0; i < nbPairs; i++) {
+        one_pair_per_page[i]
+            = (nbgl_contentTagValue_t){.item  = (i == (nbPairs - 1)) ? CUSTOM_HEIGHT_TAG : "Tag",
+                                       .value = "value",
+                                       .forcePageStart = 1};
+    }
+    fillWithCustomPair();
+    startCustomReview(one_pair_per_page, nbPairs, NULL, NULL);
+}
+
+// The last pair only gets a page of its own if the page count can't wrap
+void test_generic_review_lone_last_pair_split_keeps_the_page_count(void)
+{
+    // the split gives the 255th page
+    startOnePairPerPageReview(UINT8_MAX - 1);
+    TEST_ASSERT_EQUAL_UINT8(UINT8_MAX, page_nav.nbPages);
+    page_callback(page_nav.navWithButtons.navToken, UINT8_MAX - 2);
+    assertPairPage(&one_pair_per_page[UINT8_MAX - 2]);
+    page_callback(page_nav.navWithButtons.navToken, UINT8_MAX - 1);
+    assertButtonsPage();
+
+    // it would give a 256th one: the pair stays with the buttons
+    startOnePairPerPageReview(UINT8_MAX);
+    TEST_ASSERT_EQUAL_UINT8(UINT8_MAX, page_nav.nbPages);
+    page_callback(page_nav.navWithButtons.navToken, UINT8_MAX - 1);
+    TEST_ASSERT_EQUAL(TAG_VALUE_CONFIRM, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueConfirm.tagValueList.nbPairs);
+    TEST_ASSERT_EQUAL_PTR(&one_pair_per_page[UINT8_MAX - 1],
+                          page_content.tagValueConfirm.tagValueList.pairs);
+}
+
+// A pair too tall for a page before the last one, because of the title, gets "More", with the
+// lines fitting below the title
+void test_generic_review_tall_pair_before_the_last_page_gets_more_below_a_title(void)
+{
+    nbgl_contentTagValue_t twoPairs[] = {
+        {.item = CUSTOM_HEIGHT_TAG, .value = MORE_VALUE},
+        {.item = "Tag",             .value = "value"   }
+    };
+    uint16_t pairHeightWithoutValue = 4 * TEXT_HEIGHT + TAG_VALUE_INTERVALE;
+
+    custom_tag_height = 4 * TEXT_HEIGHT;
+    setMoreValue(NB_MAX_LINES_IN_REVIEW * getNbCharsPerLine(LARGE_MEDIUM_FONT));
+
+    // without title, the first pair fits in its page
+    startCustomReview(twoPairs, 2, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    assertPairPage(&twoPairs[0]);
+
+    // with it, it gets "More"
+    startCustomReview(twoPairs, 2, REVIEW_TITLE, NULL);
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    TEST_ASSERT_EQUAL(TAG_VALUE_DETAILS, page_content.type);
+    TEST_ASSERT_EQUAL_STRING("More", page_content.tagValueDetails.detailsButtonText);
+    TEST_ASSERT_EQUAL_PTR(&twoPairs[0], page_content.tagValueDetails.tagValueList.pairs);
+    uint8_t nbLines = page_content.tagValueDetails.tagValueList.nbMaxLinesForValue
+                      - NB_LINES_FOR_DETAILS_BUTTON;
+    TEST_ASSERT_LESS_OR_EQUAL_UINT16(TITLED_AREA_HEIGHT,
+                                     INTER_TAG_VALUE_MARGIN + pairHeightWithoutValue
+                                         + nbLines * TEXT_HEIGHT + SMALL_BUTTON_HEIGHT
+                                         + BUTTON_MARGIN_Y);
+
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    TEST_ASSERT_EQUAL(TAG_VALUE_CONFIRM, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueConfirm.tagValueList.nbPairs);
+    TEST_ASSERT_EQUAL_PTR(&twoPairs[1], page_content.tagValueConfirm.tagValueList.pairs);
+}
+
+// A centered info pair before the last page is still drawn as before (flagged by the page split,
+// but not too tall)
+void test_generic_review_centered_pair_before_the_last_page_is_drawn(void)
+{
+    nbgl_contentTagValue_t twoPairs[] = {
+        {.item = "Centered", .value = "value", .centeredInfo = 1},
+        {.item = "Tag", .value = "value"}
+    };
+
+    startCustomReview(twoPairs, 2, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    assertPairPage(&twoPairs[0]);
+
+    page_callback(page_nav.navWithButtons.navToken, 1);
+    TEST_ASSERT_EQUAL(TAG_VALUE_CONFIRM, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueConfirm.tagValueList.nbPairs);
+    TEST_ASSERT_EQUAL_PTR(&twoPairs[1], page_content.tagValueConfirm.tagValueList.pairs);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -3185,5 +3383,12 @@ int main(void)
     RUN_TEST(test_generic_review_counts_the_details_button_with_the_confirmation);
     RUN_TEST(test_generic_review_with_title_counts_the_first_pair_margin);
     RUN_TEST(test_generic_review_details_button_keeps_the_previous_pages_full);
+    RUN_TEST(test_generic_review_lone_last_pair_too_tall_for_the_buttons);
+    RUN_TEST(test_generic_review_lone_last_pair_too_tall_for_the_page);
+    RUN_TEST(test_generic_review_lone_last_pair_after_other_pages);
+    RUN_TEST(test_generic_review_lone_last_pair_more_button_fits_below_a_title);
+    RUN_TEST(test_generic_review_lone_last_pair_split_keeps_the_page_count);
+    RUN_TEST(test_generic_review_tall_pair_before_the_last_page_gets_more_below_a_title);
+    RUN_TEST(test_generic_review_centered_pair_before_the_last_page_is_drawn);
     return UNITY_END();
 }
