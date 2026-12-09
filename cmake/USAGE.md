@@ -202,27 +202,19 @@ include($ENV{BOLOS_SDK}/cmake/LedgerApp.cmake)
 `LEDGER_CMAKE_MINIMUM_VERSION` comes from the SDK presets, so raising the CMake minimum
 version is done in the SDK only.
 
-The version comes from the app `project(... VERSION x.y.z)` and gives
-`APPVERSION`, `MAJOR_VERSION`, `MINOR_VERSION` and `PATCH_VERSION`.
+The version comes from the app `project(... VERSION x.y.z)`, followed by the optional
+`ledger_app()` `VERSION_SUFFIX`, and gives `APPVERSION`, `MAJOR_VERSION`, `MINOR_VERSION`
+and `PATCH_VERSION`. A version containing a `-` (e.g. `1.0.0-dev`) also defines `DEV_VERSION` and
+`GIT_COMMIT`, the app `HEAD` short commit hash.
 
-### 2.2. App manifest
-
-`ledger_app.toml` at the app root is required. Its `[metadata]` `author` gives
-`APP_METADATA_AUTHOR`; a missing one fails the configure step. Its optional
-`[metadata]` `copyright` gives `APP_METADATA_COPYRIGHT`, which is `"unknown"` when
-the field is missing. Editing the manifest re-runs the configure step.
-
-```toml
-[metadata]
-author = "My Company"
-copyright = "(c) 2026 My Company"
-```
-
-### 2.3. `ledger_app()`
+### 2.2. `ledger_app()`
 
 ```cmake
 ledger_app(
     NAME            "MyApp"
+    AUTHOR          "My Company"          # optional
+    COPYRIGHT       "My Company"          # optional
+    VERSION_SUFFIX  "-dev"                # optional
     ICON_NANOX      icons/app_14px.gif
     ICON_NANOS2     icons/app_14px.gif
     ICON_STAX       icons/app_32px.gif
@@ -240,6 +232,9 @@ ledger_app(
 | Argument          | Meaning                                                              |
 | ----------------- | -------------------------------------------------------------------- |
 | `NAME`            | Application name (`APPNAME`), required                               |
+| `AUTHOR`          | Author (`APP_METADATA_AUTHOR`); `"unknown"` with a warning when missing |
+| `COPYRIGHT`       | Copyright holder; `APP_METADATA_COPYRIGHT` is `"(c) <year> <holder>"`; `"unknown"` with a warning when missing |
+| `VERSION_SUFFIX`  | Appended as is to the `project()` version in `APPVERSION`; starts with `-` or `+` (`"-dev"`, `"-rc1"`) |
 | `ICON_<TARGET>`   | App icon, required for the target being built                        |
 | `GLYPHS_DIR`      | App glyphs directory                                                 |
 | `ICON_HOME_NANO`  | Nano home screen icon, generated from the Nano app icon; its file name gives the glyph name |
@@ -252,6 +247,10 @@ ledger_app(
 | `INCLUDE_DIRS`    | Extra include directories                                            |
 | `CURVES`          | Derivation curves, required for a device build                       |
 | `PATHS`           | Derivation paths, none by default                                    |
+
+The copyright year is the year of the app `HEAD` commit, or of `SOURCE_DATE_EPOCH` when set,
+so that rebuilding a commit gives the same binary; outside a git repository, `SOURCE_DATE_EPOCH`
+is required. It is computed at configure time: re-configure after a commit changing the year.
 
 Paths are relative to the app root. A `PERMISSIONS`, `FEATURES` or `DISABLE` name with
 no matching SDK option fails the configure step.
@@ -298,7 +297,7 @@ rebuilds the app in `scan/build` of the build directory with the same options, a
 cmake --build --preset flex --target scan-build
 ```
 
-### 2.4. Build options
+### 2.3. Build options
 
 The make variables are CMake options of the same name and effect, set at configure time:
 
