@@ -4,12 +4,24 @@ add_library(macros INTERFACE)
 
 string(FIND "${CMAKE_SOURCE_DIR}" "${BOLOS_SDK}/fuzzing/" _SDK_FUZZ_PREFIX_POS)
 
-# Building from App (source dir is NOT under BOLOS_SDK/fuzzing/)
+# SDK targets use the SDK reference profile. Apps with a Makefile keep using
+# their own profile; CMake-only apps adjust the SDK profile via the override lists.
+set(DEFINES_MAKEFILE_DIRECTORY "${BOLOS_SDK}/fuzzing/macros")
 if(_SDK_FUZZ_PREFIX_POS EQUAL -1 AND NOT "${BOLOS_SDK}/fuzzing" STREQUAL "${CMAKE_SOURCE_DIR}")
-  set(DEFINES_MAKEFILE_DIRECTORY "${APP_BUILD_PATH}")
-  # Building from SDK (source dir IS BOLOS_SDK/fuzzing or a subdirectory thereof)
-else()
-  set(DEFINES_MAKEFILE_DIRECTORY "${BOLOS_SDK}/fuzzing/macros")
+  if(EXISTS "${APP_BUILD_PATH}/GNUmakefile")
+    set(_DEFINES_MAKEFILE "${APP_BUILD_PATH}/GNUmakefile")
+  elseif(EXISTS "${APP_BUILD_PATH}/makefile")
+    set(_DEFINES_MAKEFILE "${APP_BUILD_PATH}/makefile")
+  elseif(EXISTS "${APP_BUILD_PATH}/Makefile")
+    set(_DEFINES_MAKEFILE "${APP_BUILD_PATH}/Makefile")
+  endif()
+  if(_DEFINES_MAKEFILE)
+    set(DEFINES_MAKEFILE_DIRECTORY "${APP_BUILD_PATH}")
+  elseif(EXISTS "${APP_BUILD_PATH}/CMakeLists.txt")
+    message(STATUS "LedgerFuzz: no app Makefile in ${APP_BUILD_PATH}; using SDK macros and app overrides")
+  else()
+    message(FATAL_ERROR "LedgerFuzz: no Makefile or CMakeLists.txt in ${APP_BUILD_PATH}")
+  endif()
 endif()
 
 # `set -o pipefail` so make's exit status is not masked by awk's, and
@@ -19,7 +31,8 @@ endif()
 execute_process(
   COMMAND
     bash "-c"
-    "set -o pipefail; make list-defines BOLOS_SDK=${BOLOS_SDK} TARGET=${TARGET} | awk '/DEFINITIONS LIST/{flag=1;next}flag'"
+    "set -o pipefail; make list-defines \"BOLOS_SDK=$1\" \"TARGET=$2\" | awk '/DEFINITIONS LIST/{flag=1;next}flag'"
+    _ "${BOLOS_SDK}" "${TARGET}"
   WORKING_DIRECTORY "${DEFINES_MAKEFILE_DIRECTORY}"
   OUTPUT_VARIABLE MACRO_OUTPUT
   ERROR_VARIABLE MACRO_STDERR
@@ -29,19 +42,28 @@ execute_process(
 if(NOT MACRO_STATUS EQUAL 0)
   message(FATAL_ERROR
     "'make list-defines' failed (status ${MACRO_STATUS}) in ${DEFINES_MAKEFILE_DIRECTORY}.\n"
-    "The fuzz build derives its macro set from the production Makefile, so a partial\n"
-    "extraction would silently fuzz a different configuration.\n--- stderr ---\n${MACRO_STDERR}")
+    "A partial macro extraction would silently fuzz a different configuration.\n"
+    "--- stderr ---\n${MACRO_STDERR}")
 endif()
 if(NOT MACRO_OUTPUT)
   message(FATAL_ERROR "'make list-defines' produced no definitions in ${DEFINES_MAKEFILE_DIRECTORY}")
 endif()
 
-# Re-run CMake when the production reference or either override list changes:
-# file(STRINGS) registers no configure dependency on its own.
+# Re-run CMake when the selected Makefile or any override list changes.
+if(NOT _DEFINES_MAKEFILE)
+  set(_DEFINES_MAKEFILE "${DEFINES_MAKEFILE_DIRECTORY}/Makefile")
+endif()
 set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  "${DEFINES_MAKEFILE_DIRECTORY}/Makefile"
+  "${_DEFINES_MAKEFILE}"
   "${CMAKE_CURRENT_LIST_DIR}/add_macros.txt"
   "${CMAKE_CURRENT_LIST_DIR}/exclude_macros.txt")
+
+# CONFIGURE_DEPENDS also notices when either optional app file is added or removed.
+file(GLOB _APP_MACRO_FILES CONFIGURE_DEPENDS
+  "${CMAKE_SOURCE_DIR}/macros/add_macros.txt"
+  "${CMAKE_SOURCE_DIR}/macros/exclude_macros.txt")
+set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${_APP_MACRO_FILES})
 
 string(REPLACE "\n" ";" MACRO_LIST "${MACRO_OUTPUT}")
 
