@@ -182,7 +182,7 @@ Included by the app, which then calls `ledger_app()`; `ledger_app()` adds the SD
 ### 2.1. App files
 
 The app `CMakePresets.json` only includes the SDK presets, which declare one preset per
-device (`nanox`, `nanos2`, `stax`, `flex`, `apex_p`, `apex_m`) and `unit-tests`:
+device (`nanox`, `nanos2`, `stax`, `flex`, `apex_p`, `apex_m`, `apollo`) and `unit-tests`:
 
 ```json
 {
