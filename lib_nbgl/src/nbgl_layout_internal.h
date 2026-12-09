@@ -28,6 +28,9 @@ extern "C" {
 // top margin of a button added with nbgl_layoutAddButton()
 #define BUTTON_MARGIN_Y 12
 
+// number of value lines taken by the details button of a TAG_VALUE_DETAILS page
+#define NB_LINES_FOR_DETAILS_BUTTON 3
+
 #ifdef SCREEN_SIZE_WALLET
 #if SMALL_BUTTON_RADIUS == 32
 #define SMALL_BUTTON_HEIGHT       64

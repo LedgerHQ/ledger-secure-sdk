@@ -18,9 +18,6 @@
 /*********************
  *      DEFINES
  *********************/
-// number of value lines taken by the details button of a TAG_VALUE_DETAILS page
-#define NB_LINES_FOR_DETAILS_BUTTON 3
-
 /**********************
  *      TYPEDEFS
  **********************/
