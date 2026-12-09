@@ -13,7 +13,7 @@ endforeach()
 
 # Macro, so that the SDK inputs and the coverage flags land in the app directory.
 macro(ledger_app)
-    set(_ledger_app_icons ICON_NANOX ICON_NANOS2 ICON_STAX ICON_FLEX ICON_APEX_P ICON_APEX_M)
+    set(_ledger_app_icons ICON_NANOX ICON_NANOS2 ICON_STAX ICON_FLEX ICON_APEX_P ICON_APEX_M ICON_APOLLO)
     cmake_parse_arguments(_LEDGER_APP "" "NAME;AUTHOR;COPYRIGHT;VERSION_SUFFIX;VARIANT_PARAM;GLYPHS_DIR;ICON_HOME_NANO;CUSTOM_APP_FLAGS;APP_STORAGE_SIZE;${_ledger_app_icons}"
                           "VARIANTS;PERMISSIONS;FEATURES;DISABLE;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS" ${ARGN})
     if(_LEDGER_APP_UNPARSED_ARGUMENTS)
@@ -116,6 +116,8 @@ function(_ledger_app)
 
     add_library(app STATIC ${_sources})
     target_include_directories(app PUBLIC ${_include_dirs} ${ARG_INCLUDE_DIRS})
+    # App sources only, as DEFINES_APP
+    target_compile_definitions(app PRIVATE ${LEDGER_TARGET_APP_DEFS})
 
     if(BUILD_UNIT_TESTS)
         target_link_libraries(app PRIVATE ledger::sdk-headers ledger::target-profile ledger::ut-host-shims
