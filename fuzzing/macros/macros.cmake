@@ -31,9 +31,11 @@ if(_SDK_FUZZ_PREFIX_POS EQUAL -1 AND NOT "${BOLOS_SDK}/fuzzing" STREQUAL "${CMAK
   endif()
 endif()
 
+set(APP_CONFIGURE_ARGS "" CACHE STRING
+  "Arguments of the app configure step giving the defines, such as -DCOIN=MYCOIN_TESTNET")
 if(_APP_IS_CMAKE)
   message(STATUS "LedgerFuzz: using the defines of the CMake app in ${APP_BUILD_PATH}")
-  ledger_app_list_defines("${APP_BUILD_PATH}" "${TARGET}" MACRO_LIST)
+  ledger_app_list_defines("${APP_BUILD_PATH}" "${TARGET}" MACRO_LIST ${APP_CONFIGURE_ARGS})
 else()
   # `set -o pipefail` so make's exit status is not masked by awk's, and
   # RESULT_VARIABLE so a partial failure is caught: a make that emits some defines
