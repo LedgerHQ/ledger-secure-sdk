@@ -215,6 +215,8 @@ ledger_app(
     AUTHOR          "My Company"          # optional
     COPYRIGHT       "My Company"          # optional
     VERSION_SUFFIX  "-dev"                # optional
+    VARIANT_PARAM   COIN
+    VARIANTS        MYCOIN
     ICON_NANOX      icons/app_14px.gif
     ICON_NANOS2     icons/app_14px.gif
     ICON_STAX       icons/app_32px.gif
@@ -235,6 +237,8 @@ ledger_app(
 | `AUTHOR`          | Author (`APP_METADATA_AUTHOR`); `"unknown"` with a warning when missing |
 | `COPYRIGHT`       | Copyright holder; `APP_METADATA_COPYRIGHT` is `"(c) <year> <holder>"`; `"unknown"` with a warning when missing |
 | `VERSION_SUFFIX`  | Appended as is to the `project()` version in `APPVERSION`; starts with `-` or `+` (`"-dev"`, `"-rc1"`) |
+| `VARIANT_PARAM`   | Name of the variant cache variable, required, see [2.3](#23-variants) |
+| `VARIANTS`        | Variants of the app, the first one being the default, required       |
 | `ICON_<TARGET>`   | App icon, required for the target being built                        |
 | `GLYPHS_DIR`      | App glyphs directory                                                 |
 | `ICON_HOME_NANO`  | Nano home screen icon, generated from the Nano app icon; its file name gives the glyph name |
@@ -247,6 +251,7 @@ ledger_app(
 | `INCLUDE_DIRS`    | Extra include directories                                            |
 | `CURVES`          | Derivation curves, required for a device build                       |
 | `PATHS`           | Derivation paths, none by default                                    |
+| `DEPENDENCIES`    | Applications this one depends on, as `<name>[:<version>]`            |
 
 The copyright year is the year of the app `HEAD` commit, or of `SOURCE_DATE_EPOCH` when set,
 so that rebuilding a commit gives the same binary; outside a git repository, `SOURCE_DATE_EPOCH`
@@ -254,6 +259,11 @@ is required. It is computed at configure time: re-configure after a commit chang
 
 Paths are relative to the app root. A `PERMISSIONS`, `FEATURES` or `DISABLE` name with
 no matching SDK option fails the configure step.
+App defines are given to the `app` target after `ledger_app()`:
+
+```cmake
+target_compile_definitions(app PRIVATE APP_TICKER="ABC")
+```
 The stack protector and LTO are on unless disabled with `DISABLE STACK_PROTECTOR`
 or `DISABLE LINK_TIME_OPTIMIZATION`.
 
@@ -297,7 +307,36 @@ rebuilds the app in `scan/build` of the build directory with the same options, a
 cmake --build --preset flex --target scan-build
 ```
 
-### 2.3. Build options
+As `make list-defines`, the `list-defines` target prints every define of the app sources.
+The configure step also writes them to `app_defines.txt` in the build directory, one per line.
+
+### 2.3. Variants
+
+`VARIANT_PARAM` names a cache variable holding the variant being built, one of `VARIANTS`,
+the first one by default. It is set at configure time, as the make variable of the same name:
+
+```bash
+cmake --preset flex -DCOIN=MYCOIN_TESTNET
+```
+
+`listvariants` prints the variants, as `make listvariants`. `ledger_app()` only checks the
+value: what changes from one variant to another is up to the app. To use the variant in the
+arguments of `ledger_app()`, declare the cache variable first, with the same default:
+
+```cmake
+set(COIN MYCOIN CACHE STRING "Coin the app is built for")
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/coins/${COIN}.cmake)  # sets APPNAME, COIN_PATH, ...
+
+ledger_app(
+    NAME          "${APPNAME}"
+    VARIANT_PARAM COIN
+    VARIANTS      MYCOIN MYCOIN_TESTNET
+    PATHS         ${COIN_PATH}
+    ...
+)
+```
+
+### 2.4. Build options
 
 The make variables are CMake options of the same name and effect, set at configure time:
 
@@ -313,6 +352,7 @@ cmake --preset flex -DDEBUG=1
 | `DISABLE_DEBUG_LEDGER_ASSERT` | No assert display in a `DEBUG` / `DEBUG_OVER_USB` build                  |
 | `DISABLE_DEBUG_THROW`         | No `THROW` tracing in a `DEBUG` / `DEBUG_OVER_USB` build                 |
 | `DEBUG_OS_STACK_CONSUMPTION`  | Tracks the OS stack consumption                                          |
+| `MEMORY_PROFILING`            | Traces the dynamic allocator (`HAVE_MEMORY_PROFILING`), with `DEBUG` only |
 | `ENABLE_SDK_WERROR`           | SDK warnings become errors                                               |
 
 `DEBUG` drives the optimization level, not `CMAKE_BUILD_TYPE`: as with make, the
@@ -369,7 +409,7 @@ Create a `CMakeLists.txt` for your app's fuzzers (e.g. in `tests/fuzzing/`):
 cmake_minimum_required(VERSION 3.20)
 project(my_app_fuzzers LANGUAGES C)
 
-# App root: `make list-defines` runs there.
+# App root: its defines are read from there.
 get_filename_component(APP_BUILD_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 
 include(${BOLOS_SDK}/cmake/LedgerHarness.cmake)
@@ -424,7 +464,9 @@ Call once after `project()`. It:
 - defaults `CMAKE_BUILD_TYPE` to `RelWithDebInfo`,
 - resolves Absolution (pinned release, or `LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR`),
 - adds the SDK fuzz libraries as the `secure_sdk` target, with the app's
-  defines (`make list-defines` in `APP_BUILD_PATH`).
+  defines: those of the `list-defines` target for an app calling `ledger_app()`, configured
+  for `TARGET` without its device toolchain and with `APP_CONFIGURE_ARGS`, else
+  `make list-defines` in `APP_BUILD_PATH`.
 
 #### `ledger_harness_add_app(MANIFEST … SOURCES … INCLUDE_DIRECTORIES … COMPILE_DEFINITIONS …)`
 
@@ -493,7 +535,8 @@ manifest's `[coverage].exclude_regexes` are left out.
 | Variable                           | Default                  | Meaning                                                  |
 | ---------------------------------- | ------------------------ | -------------------------------------------------------- |
 | `BUILD_FUZZERS`                    | `ON`                     | Build the targets of `ledger_harness_add_app()`          |
-| `APP_BUILD_PATH`                   | parent of the caller     | App root, where `make list-defines` runs                 |
+| `APP_BUILD_PATH`                   | parent of the caller     | App root, where the app defines are read                 |
+| `APP_CONFIGURE_ARGS`               | empty                    | `-D` arguments of the app configure step giving the defines of an app calling `ledger_app()`, e.g. `-DCOIN=MYCOIN_TESTNET` |
 | `TARGET`                           | `$BOLOS_SDK/.target`     | `flex` or `stax`                                         |
 | `SANITIZER`                        | `address`                | `address` (with UBSan), `memory` or `undefined`          |
 | `FUZZ_ENABLE_SOURCE_COVERAGE`      | `ON`                     | LLVM source coverage, for `generate_coverage`            |
