@@ -1276,6 +1276,31 @@ static const nbgl_content_t *genericContextComputeNextPageParams(uint8_t        
     return p_content;
 }
 
+// Returns the nbMaxLinesForValue of a TAG_VALUE_DETAILS review page drawing the given pair, so that
+// the pair and the "More" button fit in the page below its header (nbgl_page.c removes
+// NB_LINES_FOR_DETAILS_BUTTON lines from it for the button)
+static uint8_t getDetailsPageMaxLines(const nbgl_contentTagValue_t *pair)
+{
+    const uint16_t lineHeight = nbgl_getFontLineHeight(layoutGetTagValueFont(false));
+    uint32_t       maxHeight  = TAG_VALUE_AREA_HEIGHT;
+    // margin above the pair (larger below the separation line of a title header), tag, space
+    // between tag and value, and the button
+    uint32_t height = (pageTitle != NULL) ? INTER_TAG_VALUE_MARGIN : PRE_TAG_VALUE_MARGIN;
+    height += nbgl_getTextHeightInWidth(SMALL_REGULAR_FONT, pair->item, AVAILABLE_WIDTH, true)
+              + TAG_VALUE_INTERVALE + SMALL_BUTTON_HEIGHT + BUTTON_MARGIN_Y;
+    // potential alias sub-name, under the value
+    if ((pair->aliasValue) && (pair->extension != NULL) && (pair->extension->aliasSubName)) {
+        height += TAG_VALUE_INTERVALE + nbgl_getFontLineHeight(SMALL_REGULAR_FONT);
+    }
+    if ((pageTitle != NULL) || (navInfo.skipText != NULL)) {
+        maxHeight -= TOUCHABLE_HEADER_BAR_HEIGHT - SMALL_CENTERING_HEADER;
+    }
+    // at least one line of value
+    uint32_t nbLines = (height < maxHeight) ? ((maxHeight - height) / lineHeight) : 0;
+    nbLines          = MAX(nbLines, 1) + NB_LINES_FOR_DETAILS_BUTTON;
+    return (uint8_t) MIN(nbLines, NB_MAX_LINES_IN_REVIEW);
+}
+
 // Helper that generates a nbgl_pageContent_t to be displayed for the next generic context
 // navigation page
 static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
@@ -1287,8 +1312,11 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
 
     pageContent->title            = pageTitle;
     pageContent->isTouchableTitle = false;
-    pageContent->titleToken       = QUIT_TOKEN;
     pageContent->tuneId           = TUNE_TAP_CASUAL;
+    // The back arrow in the title is the way out of pages without a quit button in the footer
+    // (settings). A review already has its reject button in the footer, so no arrow there.
+    pageContent->titleToken
+        = (navInfo.navWithButtons.quitText != NULL) ? NBGL_INVALID_TOKEN : QUIT_TOKEN;
 
     pageContent->type = p_content->type;
     switch (pageContent->type) {
@@ -1316,6 +1344,7 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
 
         case TAG_VALUE_LIST: {
             nbgl_contentTagValueList_t *p_tagValueList = &pageContent->tagValueList;
+            uint8_t                     nbMaxLines     = NB_MAX_LINES_IN_REVIEW;
 
             // memorize pairs (or callback) for usage when alias is used
             genericContext.currentPairs      = p_content->content.tagValueList.pairs;
@@ -1349,6 +1378,7 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
                     pageContent->tagValueDetails.detailsButtonToken = DETAILS_BUTTON_TOKEN;
 
                     p_tagValueList = &pageContent->tagValueDetails.tagValueList;
+                    nbMaxLines     = getDetailsPageMaxLines(pair);
 
                     // Backup pair info for easy data access upon click on button
                     genericContext.detailsItem     = pair->item;
@@ -1388,7 +1418,7 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
                 }
                 // (smallCaseForValue is also forced to false in getNbPagesForContent())
                 p_tagValueList->smallCaseForValue  = false;
-                p_tagValueList->nbMaxLinesForValue = NB_MAX_LINES_IN_REVIEW;
+                p_tagValueList->nbMaxLinesForValue = nbMaxLines;
                 p_tagValueList->hideEndOfLastLine  = true;
                 p_tagValueList->wrapping           = p_content->content.tagValueList.wrapping;
             }
@@ -1396,10 +1426,24 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
             break;
         }
         case TAG_VALUE_CONFIRM: {
-            nbgl_contentTagValueList_t *p_tagValueList;
+            nbgl_contentTagValueList_t   *p_tagValueList;
+            bool                          isLastPage = ((nextElementIdx + nbElementsInPage)
+                               == p_content->content.tagValueConfirm.tagValueList.nbPairs);
+            const nbgl_contentTagValue_t *tallPair   = NULL;
+            if (flag && !isLastPage) {
+                tallPair = getTagValuePair(&p_content->content.tagValueConfirm.tagValueList,
+                                           nextElementIdx);
+            }
+            // the last pair, alone because it doesn't fit with the buttons (see
+            // getNbPagesForContent()), or a pair too tall for a page before the last one: draw it
+            // as in a TAG_VALUE_LIST, so with "More" if it is too tall
+            if ((nbElementsInPage == 0) || ((tallPair != NULL) && !tallPair->centeredInfo)) {
+                nbgl_content_t pairContent       = {.type = TAG_VALUE_LIST};
+                pairContent.content.tagValueList = p_content->content.tagValueConfirm.tagValueList;
+                return genericContextPreparePageContent(&pairContent, 1, flag, pageContent);
+            }
             // only display a TAG_VALUE_CONFIRM if we are at the last page
-            if ((nextElementIdx + nbElementsInPage)
-                == p_content->content.tagValueConfirm.tagValueList.nbPairs) {
+            if (isLastPage) {
                 memcpy(&pageContent->tagValueConfirm,
                        &p_content->content.tagValueConfirm,
                        sizeof(pageContent->tagValueConfirm));
@@ -1414,7 +1458,9 @@ static bool genericContextPreparePageContent(const nbgl_content_t *p_content,
                 pageContent->tagValueList = p_content->content.tagValueConfirm.tagValueList;
                 p_tagValueList            = &pageContent->tagValueList;
             }
-            p_tagValueList->nbPairs = nbElementsInPage;
+            // with the flag on the last page, only the buttons: the pair is drawn in the previous
+            // page
+            p_tagValueList->nbPairs = (flag && isLastPage) ? 0 : nbElementsInPage;
             if (p_content->content.tagValueConfirm.tagValueList.pairs != NULL) {
                 p_tagValueList->pairs
                     = PIC(&p_content->content.tagValueConfirm.tagValueList.pairs[nextElementIdx]);
@@ -2400,16 +2446,20 @@ static uint16_t getTagValueHeight(const nbgl_contentTagValue_t *pair,
  * @param startIndex first index to consider in \b tagValueList (relative to the startIndex of
  *        \b tagValueList when its pairs are retrieved with its callback)
  * @param isSkippable if true, a skip header is added
+ * @param withTitle if true, a title header is added
  * @param hasConfirmationButton if true, a confirmation button is added at last page
+ * @param hasDetailsButton if true, a details button is added
  * @param requireSpecificDisplay (output) set to true if the tag/value needs a specific display:
  *        - centeredInfo flag is enabled
  *        - the tag/value doesn't fit in a page
- * @return the number of tag/value pairs fitting in a page
+ * @return the number of tag/value pairs fitting in a page, 0 if the last pair is alone and doesn't
+ *         fit with the confirmation button
  */
 static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
                                     const nbgl_contentTagValueList_t *tagValueList,
                                     uint8_t                           startIndex,
                                     bool                              isSkippable,
+                                    bool                              withTitle,
                                     bool                              hasConfirmationButton,
                                     bool                              hasDetailsButton,
                                     bool                             *requireSpecificDisplay)
@@ -2418,10 +2468,15 @@ static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
     uint16_t currentHeight   = PRE_TAG_VALUE_MARGIN;  // upper margin
     uint16_t maxUsableHeight = TAG_VALUE_AREA_HEIGHT;
 
-    // if the review is skippable, it means that there is less height for tag/value pairs
-    // the small centering header becomes a touchable header
-    if (isSkippable) {
+    // if the review is skippable or has a title, it means that there is less height for tag/value
+    // pairs: the small centering header becomes a touchable header
+    if (isSkippable || withTitle) {
         maxUsableHeight -= TOUCHABLE_HEADER_BAR_HEIGHT - SMALL_CENTERING_HEADER;
+    }
+    // the title header has a separation line, after which nbgl_layoutAddTagValueList() puts
+    // INTER_TAG_VALUE_MARGIN above the first pair
+    if (withTitle) {
+        currentHeight = INTER_TAG_VALUE_MARGIN;
     }
 
     *requireSpecificDisplay = false;
@@ -2492,17 +2547,21 @@ static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
     }
     // if this is a TAG_VALUE_CONFIRM and we have reached the last pairs,
     // let's check if it still fits with a CONFIRMATION button, and if not,
-    // remove the last pair (but never below 1, otherwise the pagination
-    // loop in getNbPagesForContent would spin forever — the lone oversized
-    // pair must still occupy this page and will be truncated at display time)
+    // remove the last pair. A lone pair gives 0: getNbPagesForContent() then
+    // puts it alone in a page, and the buttons in the next one
     if (hasConfirmationButton && (nbPairsInPage == nbPairs)) {
         maxUsableHeight -= UP_FOOTER_BUTTON_HEIGHT;
-        if ((currentHeight > maxUsableHeight) && (nbPairsInPage > 1)) {
+        // a details button is drawn above the confirmation one
+        if (hasDetailsButton) {
+            maxUsableHeight -= SMALL_BUTTON_HEIGHT + BUTTON_MARGIN_Y;
+        }
+        if (currentHeight > maxUsableHeight) {
             nbPairsInPage--;
         }
     }
-    // do the same with just a details button
-    else if (hasDetailsButton) {
+    // do the same with just a details button (the pages before the last one of a TAG_VALUE_CONFIRM
+    // are drawn without it)
+    else if (hasDetailsButton && !hasConfirmationButton) {
         maxUsableHeight -= (SMALL_BUTTON_RADIUS * 2);
         if ((currentHeight > maxUsableHeight) && (nbPairsInPage > 1)) {
             nbPairsInPage--;
@@ -2637,17 +2696,45 @@ static uint8_t getNbPagesForContent(const nbgl_content_t *content,
         // if the current page is not the first one (or last), a navigation bar exists
         bool hasNav = !isLast || (pageIdxStart > 0) || (elemIdx > 0);
         if (content->type == TAG_VALUE_LIST) {
-            nbElementsInPage = getNbTagValuesInPage(
-                nbElements, &drawnList, elemIdx, isSkippable, false, false, &flag);
-        }
-        else if (content->type == TAG_VALUE_CONFIRM) {
             nbElementsInPage = getNbTagValuesInPage(nbElements,
-                                                    &content->content.tagValueConfirm.tagValueList,
+                                                    &drawnList,
                                                     elemIdx,
                                                     isSkippable,
-                                                    isLast,
-                                                    !isLast,
+                                                    pageTitle != NULL,
+                                                    false,
+                                                    false,
                                                     &flag);
+        }
+        else if (content->type == TAG_VALUE_CONFIRM) {
+            nbElementsInPage = getNbTagValuesInPage(
+                nbElements,
+                &content->content.tagValueConfirm.tagValueList,
+                elemIdx,
+                isSkippable,
+                pageTitle != NULL,
+                isLast,
+                !isLast || (content->content.tagValueConfirm.detailsButtonText != NULL),
+                &flag);
+            // the last pair doesn't fit with the buttons: it is drawn alone in a page as in a
+            // TAG_VALUE_LIST (so measured the same way), without being consumed, and the buttons in
+            // the next page, which consumes it (with the flag set). This needs one more page,
+            // only possible if the page count can't wrap
+            if ((nbElementsInPage == 0) && ((pageIdxStart + nbPages + 2) <= UINT8_MAX)) {
+                nbgl_contentTagValueList_t pairList = content->content.tagValueConfirm.tagValueList;
+                pairList.smallCaseForValue          = false;
+                getNbTagValuesInPage(
+                    1, &pairList, elemIdx, isSkippable, pageTitle != NULL, false, false, &flag);
+                genericContextSetPageInfo(pageIdxStart + nbPages, 0, flag);
+                nbPages++;
+                nbElementsInPage = 1;
+                flag             = true;
+            }
+            else {
+                // on the last page, the flag is only used by the pages split above (else the pair
+                // stays with the buttons). Before, it tells a pair too tall for a page
+                flag             = flag && (nbElementsInPage < nbElements);
+                nbElementsInPage = MAX(nbElementsInPage, 1);
+            }
         }
         else if (content->type == INFOS_LIST) {
             nbElementsInPage
@@ -2773,9 +2860,10 @@ static void prepareAddressConfirmationPages(const char                       *ad
         tmpList.nbPairs = addressConfirmationContext.nbPairs;
         tmpList.pairs   = addressConfirmationContext.tagValuePairs;
         // the page is drawn with smallCaseForValue set to false (see below)
-        tmpList.smallCaseForValue          = false;
+        tmpList.smallCaseForValue = false;
+        // the QR icon sits next to "Confirm", in the same footer row: no extra height
         addressConfirmationContext.nbPairs = getNbTagValuesInPage(
-            addressConfirmationContext.nbPairs, &tmpList, 0, false, true, true, &flag);
+            addressConfirmationContext.nbPairs, &tmpList, 0, false, false, true, false, &flag);
         // if they don't all fit, keep only the address
         if (tmpList.nbPairs > addressConfirmationContext.nbPairs) {
             addressConfirmationContext.nbPairs = 1;
@@ -3680,7 +3768,7 @@ uint8_t nbgl_useCaseGetNbTagValuesInPage(uint8_t                           nbPai
                                          bool                             *requireSpecificDisplay)
 {
     return getNbTagValuesInPage(
-        nbPairs, tagValueList, startIndex, false, false, false, requireSpecificDisplay);
+        nbPairs, tagValueList, startIndex, false, false, false, false, requireSpecificDisplay);
 }
 
 /**
@@ -4773,6 +4861,22 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
                                const char                   *rejectText,
                                nbgl_callback_t               rejectCallback)
 {
+    nbgl_useCaseGenericReviewWithTitle(contents, NULL, rejectText, rejectCallback);
+}
+
+/**
+ * @brief Same as @ref nbgl_useCaseGenericReview(), with a title in the header of every page.
+ *
+ * @param contents contents to be displayed
+ * @param title text of the header (no back arrow), or NULL for no header
+ * @param rejectText text to use in footer
+ * @param rejectCallback callback called when reject is pressed
+ */
+void nbgl_useCaseGenericReviewWithTitle(const nbgl_genericContents_t *contents,
+                                        const char                   *title,
+                                        const char                   *rejectText,
+                                        nbgl_callback_t               rejectCallback)
+{
     if (!isGenericContentsValid(contents)) {
         if (rejectCallback != NULL) {
             rejectCallback();
@@ -4784,7 +4888,7 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
     // memorize context
     onQuit                                = rejectCallback;
     navType                               = GENERIC_NAV;
-    pageTitle                             = NULL;
+    pageTitle                             = title;
     bundleNavContext.review.operationType = TYPE_OPERATION;
 
     memcpy(&genericContext.genericContents, contents, sizeof(nbgl_genericContents_t));

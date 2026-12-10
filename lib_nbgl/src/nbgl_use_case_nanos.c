@@ -3084,6 +3084,24 @@ void nbgl_useCaseGenericReview(const nbgl_genericContents_t *contents,
 }
 
 /**
+ * @brief Same as @ref nbgl_useCaseGenericReview(): Nano devices have no header, so the title is
+ *        not displayed.
+ *
+ * @param contents contents to be displayed
+ * @param title unused
+ * @param rejectText text to use in footer
+ * @param rejectCallback callback called when reject is pressed
+ */
+void nbgl_useCaseGenericReviewWithTitle(const nbgl_genericContents_t *contents,
+                                        const char                   *title,
+                                        const char                   *rejectText,
+                                        nbgl_callback_t               rejectCallback)
+{
+    UNUSED(title);
+    nbgl_useCaseGenericReview(contents, rejectText, rejectCallback);
+}
+
+/**
  * @brief Draws a transient (3s) status page, either of success or failure, with the given message
  *
  * @param message string to set in middle of page (Upper case for success)
