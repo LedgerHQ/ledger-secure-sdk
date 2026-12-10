@@ -68,6 +68,7 @@ NBGL_TRAMPOLINE _NR_nbgl_keypadCallback                      nbgl_keypadCallback
 NBGL_TRAMPOLINE _NR_nbgl_drawText                            nbgl_drawText
 NBGL_TRAMPOLINE _NR_pic_shared                               pic_shared
 NBGL_TRAMPOLINE _NR_pic_init                                 pic_init
+NBGL_TRAMPOLINE _NR_nbgl_ctxSetUxNbglCtxPtr                  nbgl_ctxSetUxNbglCtxPtr
 
 .thumb_func
 nbgl_trampoline_helper:

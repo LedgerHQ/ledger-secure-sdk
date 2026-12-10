@@ -53,3 +53,4 @@
 #define _NR_nbgl_drawText                      0xc2
 #define _NR_pic_shared                         0xc3
 #define _NR_pic_init                           0xc4
+#define _NR_nbgl_ctxSetUxNbglCtxPtr            0xc5
