@@ -465,7 +465,8 @@ Call once after `project()`. It:
 - resolves Absolution (pinned release, or `LEDGER_FUZZ_ABSOLUTION_LOCAL_DIR`),
 - adds the SDK fuzz libraries as the `secure_sdk` target, with the app's
   defines: those of the `list-defines` target for an app calling `ledger_app()`, configured
-  for `TARGET` without its device toolchain, else `make list-defines` in `APP_BUILD_PATH`.
+  for `TARGET` without its device toolchain and with `APP_CONFIGURE_ARGS`, else
+  `make list-defines` in `APP_BUILD_PATH`.
 
 #### `ledger_harness_add_app(MANIFEST … SOURCES … INCLUDE_DIRECTORIES … COMPILE_DEFINITIONS …)`
 
@@ -535,6 +536,7 @@ manifest's `[coverage].exclude_regexes` are left out.
 | ---------------------------------- | ------------------------ | -------------------------------------------------------- |
 | `BUILD_FUZZERS`                    | `ON`                     | Build the targets of `ledger_harness_add_app()`          |
 | `APP_BUILD_PATH`                   | parent of the caller     | App root, where the app defines are read                 |
+| `APP_CONFIGURE_ARGS`               | empty                    | `-D` arguments of the app configure step giving the defines of an app calling `ledger_app()`, e.g. `-DCOIN=MYCOIN_TESTNET` |
 | `TARGET`                           | `$BOLOS_SDK/.target`     | `flex` or `stax`                                         |
 | `SANITIZER`                        | `address`                | `address` (with UBSan), `memory` or `undefined`          |
 | `FUZZ_ENABLE_SOURCE_COVERAGE`      | `ON`                     | LLVM source coverage, for `generate_coverage`            |

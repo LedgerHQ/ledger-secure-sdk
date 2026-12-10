@@ -52,13 +52,14 @@ function(ledger_app_list_defines app_dir target out)
     _ledger_preset_cache_script("${_presets}" ledger-base _base)
     _ledger_preset_cache_script("${_presets}" ledger-target-${target} _target)
 
-    # Preset values are lists: an initial cache keeps them whole.
+    # Preset values are lists: an initial cache keeps them whole. A fresh cache picks up
+    # preset changes; the Makefile generator lists the configure inputs.
     set(_bin_dir ${CMAKE_BINARY_DIR}/_ledger_app_defines/${target})
     file(WRITE ${_bin_dir}-cache.cmake "${_base}${_target}")
     execute_process(
         COMMAND ${CMAKE_COMMAND} -E env BOLOS_SDK=${_sdk_dir}
-                ${CMAKE_COMMAND} -S ${app_dir} -B ${_bin_dir} -C ${_bin_dir}-cache.cmake
-                -DLEDGER_DEVICE_BUILD=OFF -DBUILD_UNIT_TESTS=OFF ${ARGN}
+                ${CMAKE_COMMAND} --fresh -G "Unix Makefiles" -S ${app_dir} -B ${_bin_dir}
+                -C ${_bin_dir}-cache.cmake -DLEDGER_DEVICE_BUILD=OFF -DBUILD_UNIT_TESTS=OFF ${ARGN}
         OUTPUT_VARIABLE _output
         ERROR_VARIABLE _output
         RESULT_VARIABLE _status)
@@ -70,8 +71,17 @@ function(ledger_app_list_defines app_dir target out)
     if(NOT _defines)
         message(FATAL_ERROR "No defines for the app in ${app_dir}")
     endif()
-    # Re-run the caller configure step when the app configuration changes.
-    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-                 ${app_dir}/CMakeLists.txt ${app_dir}/ledger_app.toml)
+    # Re-run the caller configure step when an input of the app configure step changes.
+    include(${_bin_dir}/CMakeFiles/Makefile.cmake)
+    set(_inputs ${_sdk_dir}/cmake/presets/LedgerPresets.json)
+    foreach(_file IN LISTS CMAKE_MAKEFILE_DEPENDS)
+        cmake_path(ABSOLUTE_PATH _file BASE_DIRECTORY ${_bin_dir})
+        cmake_path(IS_PREFIX _bin_dir "${_file}" _generated)
+        cmake_path(IS_PREFIX CMAKE_ROOT "${_file}" _cmake_module)
+        if(NOT _generated AND NOT _cmake_module)
+            list(APPEND _inputs ${_file})
+        endif()
+    endforeach()
+    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_inputs})
     set(${out} "${_defines}" PARENT_SCOPE)
 endfunction()

@@ -7,7 +7,9 @@ files are optional; most apps need neither.
 
 For an app whose root `CMakeLists.txt` calls `ledger_app()`, the defines come
 from a configure step of the app for `TARGET`, without its device toolchain
-(the `app_defines.txt` file of the `list-defines` target).
+(the `app_defines.txt` file of the `list-defines` target). Pass a variant or an
+app option to that step with `APP_CONFIGURE_ARGS`, such as
+`-DAPP_CONFIGURE_ARGS="-DCOIN=MYCOIN_TESTNET"`.
 
 For another app with a root `CMakeLists.txt` but no Makefile, the fuzz build
 uses the SDK reference Makefile in `fuzzing/macros/`. It does not configure the
