@@ -59,6 +59,8 @@ option(ENABLE_NBGL_KEYPAD "NBGL keypad support" OFF)
 option(ENABLE_SWAP "Build with the swap feature" OFF)
 option(ENABLE_TESTING_SWAP "Build with the swap feature, Speculos only" OFF)
 
+option(ENABLE_APP_STACK_CANARY "Initialize the application stack canary, checked by the OS" OFF)
+
 option(ENABLE_APP_STORAGE "Build with the application storage" OFF)
 option(ENABLE_APP_STORAGE_PROP_SETTINGS "App storage holds settings" OFF)
 option(ENABLE_APP_STORAGE_PROP_DATA "App storage holds data" OFF)
@@ -73,6 +75,7 @@ option(DEBUG_SEMIHOSTED "PRINTF through ARM semihosting (Speculos only)" OFF)
 option(DISABLE_DEBUG_LEDGER_ASSERT "No assert display in debug builds" OFF)
 option(DISABLE_DEBUG_THROW "No THROW tracing in debug builds" OFF)
 option(DEBUG_OS_STACK_CONSUMPTION "Track the stack consumption of the OS" OFF)
+option(MEMORY_PROFILING "Trace the dynamic allocator, with DEBUG only" OFF)
 
 option(DISABLE_STANDARD_USB "Drop the USB stack" OFF)
 option(DISABLE_STANDARD_WEBUSB "Drop WebUSB" OFF)
@@ -379,6 +382,14 @@ if(DEBUG_OS_STACK_CONSUMPTION)
     target_compile_definitions(ledger_target_profile INTERFACE DEBUG_OS_STACK_CONSUMPTION=1)
 endif()
 
+if(MEMORY_PROFILING AND DEBUG)
+    target_compile_definitions(ledger_target_profile INTERFACE HAVE_MEMORY_PROFILING)
+endif()
+
+if(ENABLE_APP_STACK_CANARY)
+    target_compile_definitions(ledger_target_profile INTERFACE HAVE_BOLOS_APP_STACK_CANARY)
+endif()
+
 
 if(LEDGER_FEATURE_USB)
     target_compile_definitions(ledger_target_profile INTERFACE
@@ -433,6 +444,7 @@ if(DEBUG_SEMIHOSTED)
     target_compile_definitions(ledger_target_profile INTERFACE HAVE_SEMIHOSTED_PRINTF)
 endif()
 
+set(_option_defs "")
 if(DEBUG OR DEBUG_OVER_USB OR DEBUG_SEMIHOSTED)
     target_compile_definitions(ledger_target_profile INTERFACE HAVE_PRINTF PRINTF=mcu_usb_printf)
     if(NOT DISABLE_DEBUG_LEDGER_ASSERT)
@@ -445,7 +457,10 @@ if(DEBUG OR DEBUG_OVER_USB OR DEBUG_SEMIHOSTED)
 else()
     # Function-style macro: not supported by compile definitions.
     target_compile_options(ledger_target_profile INTERFACE "-DPRINTF(...)=")
+    set(_option_defs "PRINTF(...)=")
 endif()
+# Defines passed as compile options, for the app defines list.
+set(LEDGER_PROFILE_OPTION_DEFS "${_option_defs}" CACHE INTERNAL "")
 
 get_target_property(_profile ledger_target_profile INTERFACE_COMPILE_DEFINITIONS)
 string(REPLACE ";" "\n" _profile "${_profile}")

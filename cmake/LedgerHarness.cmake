@@ -24,8 +24,8 @@ option(BUILD_FUZZERS "Build the targets of ledger_harness_add_app()" ON)
 set(LEDGER_FUZZ_TLV_MUTATOR_SOURCE "${LEDGER_FUZZ_DIR}/mock/tlv_mutator.c"
     CACHE PATH "TLV grammar-aware mutator source")
 
-# APP_BUILD_PATH points at the app root, where `make list-defines` and the glyph
-# glob run.
+# APP_BUILD_PATH points at the app root, where the app defines are read and the
+# glyph glob runs.
 if(NOT APP_BUILD_PATH)
   get_filename_component(APP_BUILD_PATH "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
   message(STATUS "LedgerHarness: APP_BUILD_PATH not set, using ${APP_BUILD_PATH}")

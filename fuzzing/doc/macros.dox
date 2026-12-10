@@ -5,8 +5,14 @@ matches the device build. It extracts them from the app Makefile
 (`make list-defines`) and then lets you adjust the set for the host build. Both
 files are optional; most apps need neither.
 
-For an app with a root `CMakeLists.txt` but no Makefile, the fuzz build uses
-the SDK reference Makefile in `fuzzing/macros/`. It does not configure the
+For an app whose root `CMakeLists.txt` calls `ledger_app()`, the defines come
+from a configure step of the app for `TARGET`, without its device toolchain
+(the `app_defines.txt` file of the `list-defines` target). Pass a variant or an
+app option to that step with `APP_CONFIGURE_ARGS`, such as
+`-DAPP_CONFIGURE_ARGS="-DCOIN=MYCOIN_TESTNET"`.
+
+For another app with a root `CMakeLists.txt` but no Makefile, the fuzz build
+uses the SDK reference Makefile in `fuzzing/macros/`. It does not configure the
 device build. Use the app's override lists to align the reference defines
 with its CMake configuration.
 
