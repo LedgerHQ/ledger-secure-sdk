@@ -15,7 +15,7 @@ endforeach()
 macro(ledger_app)
     set(_ledger_app_icons ICON_NANOX ICON_NANOS2 ICON_STAX ICON_FLEX ICON_APEX_P ICON_APEX_M ICON_APOLLO)
     cmake_parse_arguments(_LEDGER_APP "" "NAME;AUTHOR;COPYRIGHT;VERSION_SUFFIX;VARIANT_PARAM;GLYPHS_DIR;ICON_HOME_NANO;CUSTOM_APP_FLAGS;APP_STORAGE_SIZE;${_ledger_app_icons}"
-                          "VARIANTS;PERMISSIONS;FEATURES;DISABLE;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS" ${ARGN})
+                          "VARIANTS;PERMISSIONS;FEATURES;DISABLE;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS;DEPENDENCIES" ${ARGN})
     if(_LEDGER_APP_UNPARSED_ARGUMENTS)
         message(WARNING "ledger_app: ignored arguments: ${_LEDGER_APP_UNPARSED_ARGUMENTS}")
     endif()
@@ -89,11 +89,12 @@ macro(ledger_app)
         EXCLUDE_SOURCES ${_LEDGER_APP_EXCLUDE_SOURCES}
         INCLUDE_DIRS    ${_LEDGER_APP_INCLUDE_DIRS}
         CURVES          ${_LEDGER_APP_CURVES}
-        PATHS           ${_LEDGER_APP_PATHS})
+        PATHS           ${_LEDGER_APP_PATHS}
+        DEPENDENCIES    ${_LEDGER_APP_DEPENDENCIES})
 endmacro()
 
 function(_ledger_app)
-    cmake_parse_arguments(ARG "" "VARIANT_PARAM" "VARIANTS;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS" ${ARGN})
+    cmake_parse_arguments(ARG "" "VARIANT_PARAM" "VARIANTS;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS;DEPENDENCIES" ${ARGN})
 
     file(GLOB_RECURSE _sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
     list(TRANSFORM ARG_EXCLUDE_SOURCES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
@@ -122,7 +123,22 @@ function(_ledger_app)
     if(BUILD_UNIT_TESTS)
         target_link_libraries(app PRIVATE ledger::sdk-headers ledger::target-profile ledger::ut-host-shims
                                           ledger::abi-options)
+        # Headers of the SDK components, without their objects.
+        target_include_directories(app PRIVATE $<TARGET_PROPERTY:ledger_sdk,INTERFACE_INCLUDE_DIRECTORIES>)
+    else()
+        target_link_libraries(app PUBLIC ledger::sdk)
     endif()
+
+    # Every define of the app sources, as `make list-defines`; read by the fuzzing build.
+    set(_defines "$<JOIN:$<TARGET_PROPERTY:app,COMPILE_DEFINITIONS>,\n>\n")
+    foreach(_define IN LISTS LEDGER_PROFILE_OPTION_DEFS)
+        string(APPEND _defines "${_define}\n")
+    endforeach()
+    file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/app_defines.txt CONTENT "${_defines}")
+    add_custom_target(list-defines
+        COMMAND ${CMAKE_COMMAND} -E echo "DEFINITIONS LIST"
+        COMMAND ${CMAKE_COMMAND} -E cat ${CMAKE_BINARY_DIR}/app_defines.txt
+        VERBATIM)
 
     if(NOT LEDGER_DEVICE_BUILD)
         return()
@@ -131,8 +147,6 @@ function(_ledger_app)
     if(NOT ARG_CURVES)
         message(FATAL_ERROR "ledger_app: CURVES is required")
     endif()
-
-    target_link_libraries(app PUBLIC ledger::sdk)
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -155,6 +169,9 @@ function(_ledger_app)
     endforeach()
     foreach(_path IN LISTS ARG_PATHS)
         list(APPEND _install_params --path ${_path})
+    endforeach()
+    foreach(_dep IN LISTS ARG_DEPENDENCIES)
+        list(APPEND _install_params --dep ${_dep})
     endforeach()
     execute_process(
         COMMAND ${Python3_EXECUTABLE} ${LEDGER_SDK_ROOT}/install_params.py ${_install_params}
