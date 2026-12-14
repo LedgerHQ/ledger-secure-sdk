@@ -56,6 +56,9 @@
  *
  * @param[out] sig     ECSchnorr signature encoded in TLV: **30 || L || 02 || Lr || r || 02 || Ls ||
  * s**. This parameter holds the auxiliary random data when CX_ECSCHNORR_BIP0340 is used.
+ *                     CX_ECSCHNORR_BIP0340 must be combined with CX_RND_PROVIDED: the nonce is
+ *                     derived from this auxiliary random data as specified by BIP-340. Any
+ *                     other random mode (e.g. CX_RND_TRNG) returns CX_INVALID_PARAMETER.
  *
  * @param[in]  sig_len Length of the signature.
  *

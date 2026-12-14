@@ -65,6 +65,14 @@ cx_err_t cx_ecschnorr_sign_no_throw(const cx_ecfp_private_key_t *pv_key,
         return CX_EC_INVALID_CURVE;
     }
 
+    // CX_ECSCHNORR_BIP0340 derives its nonce from the private key, the message and the
+    // auxiliary random data provided in sig. CX_RND_TRNG would discard that nonce and
+    // replace it with a raw TRNG value, losing the BIP-340 synthetic nonce protection.
+    if (((mode & CX_MASK_EC) == CX_ECSCHNORR_BIP0340)
+        && ((mode & CX_MASK_RND) != CX_RND_PROVIDED)) {
+        return CX_INVALID_PARAMETER;
+    }
+
     // WARN: only accept weierstrass 256 bits curve for now
     if (hashID != CX_SHA256 || size != 32 || !CX_CURVE_RANGE(pv_key->curve, WEIERSTRASS)
         || pv_key->d_len != size) {
