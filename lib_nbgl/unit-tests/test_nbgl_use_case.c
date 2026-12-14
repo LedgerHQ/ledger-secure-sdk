@@ -3058,11 +3058,58 @@ void test_generic_review_with_title_counts_the_first_pair_margin(void)
     TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueList.nbPairs);
 }
 
+// last line of the pairs with the confirmation button alone: the button is centered in the
+// up-footer, so the pairs may use the margin above it, down to a TAG_VALUE_INTERVALE gap
+#define CONFIRMATION_ONLY_LIMIT                      \
+    (TAG_VALUE_AREA_HEIGHT - UP_FOOTER_BUTTON_HEIGHT \
+     + (UP_FOOTER_BUTTON_HEIGHT - BUTTON_DIAMETER) / 2 - TAG_VALUE_INTERVALE)
+// last line of the pairs with a details button above the confirmation one
+#define CONFIRMATION_DETAILS_LIMIT \
+    (TAG_VALUE_AREA_HEIGHT - UP_FOOTER_BUTTON_HEIGHT - SMALL_BUTTON_HEIGHT - BUTTON_MARGIN_Y)
+
+// Sets the custom tag so that the first 2 pairs of custom_pairs, without title, end at the given
+// height
+static void endFirst2PairsAt(uint16_t height)
+{
+    fillWithFirst2Pairs(height + 1, PRE_TAG_VALUE_MARGIN);
+}
+
+// The pairs may use the margin above the confirmation button alone, but not 1 px more
+void test_generic_review_uses_the_margin_above_the_confirmation_button(void)
+{
+    TEST_ASSERT_GREATER_THAN_UINT16(TAG_VALUE_AREA_HEIGHT - UP_FOOTER_BUTTON_HEIGHT,
+                                    CONFIRMATION_ONLY_LIMIT);
+
+    endFirst2PairsAt(CONFIRMATION_ONLY_LIMIT);
+    startCustomReview(custom_pairs, 2, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(1, page_nav.nbPages);
+    TEST_ASSERT_EQUAL(TAG_VALUE_CONFIRM, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(2, page_content.tagValueConfirm.tagValueList.nbPairs);
+
+    endFirst2PairsAt(CONFIRMATION_ONLY_LIMIT + 1);
+    startCustomReview(custom_pairs, 2, NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+    TEST_ASSERT_EQUAL(TAG_VALUE_LIST, page_content.type);
+    TEST_ASSERT_EQUAL_UINT8(1, page_content.tagValueList.nbPairs);
+}
+
+// With a details button, the pairs get no margin above the buttons
+void test_generic_review_details_button_leaves_no_margin(void)
+{
+    endFirst2PairsAt(CONFIRMATION_DETAILS_LIMIT);
+    startCustomReview(custom_pairs, 2, NULL, "Details");
+    TEST_ASSERT_EQUAL_UINT8(1, page_nav.nbPages);
+
+    endFirst2PairsAt(CONFIRMATION_DETAILS_LIMIT + 1);
+    startCustomReview(custom_pairs, 2, NULL, "Details");
+    TEST_ASSERT_EQUAL_UINT8(2, page_nav.nbPages);
+}
+
 // The details button of the last page is drawn above the confirmation one
 void test_generic_review_counts_the_details_button_with_the_confirmation(void)
 {
     // the pairs fit to the pixel with the confirmation button alone
-    fillWithFirst2Pairs(TAG_VALUE_AREA_HEIGHT - UP_FOOTER_BUTTON_HEIGHT, PRE_TAG_VALUE_MARGIN);
+    endFirst2PairsAt(CONFIRMATION_ONLY_LIMIT);
     startCustomReview(custom_pairs, 2, NULL, NULL);
     TEST_ASSERT_EQUAL_UINT8(1, page_nav.nbPages);
 
@@ -3380,6 +3427,8 @@ int main(void)
     RUN_TEST(test_generic_review_without_title_matches_legacy);
     RUN_TEST(test_generic_settings_title_keeps_back_arrow);
     RUN_TEST(test_generic_review_with_title_counts_the_header);
+    RUN_TEST(test_generic_review_uses_the_margin_above_the_confirmation_button);
+    RUN_TEST(test_generic_review_details_button_leaves_no_margin);
     RUN_TEST(test_generic_review_counts_the_details_button_with_the_confirmation);
     RUN_TEST(test_generic_review_with_title_counts_the_first_pair_margin);
     RUN_TEST(test_generic_review_details_button_keeps_the_previous_pages_full);
