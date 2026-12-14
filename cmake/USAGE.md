@@ -228,6 +228,7 @@ ledger_app(
     EXCLUDE_SOURCES src/unused.c          # optional
     CURVES          secp256k1
     PATHS           "44'/1'"
+    PATHS_SLIP21    "LEDGER-MyApp"        # optional
 )
 ```
 
@@ -251,6 +252,7 @@ ledger_app(
 | `INCLUDE_DIRS`    | Extra include directories                                            |
 | `CURVES`          | Derivation curves, required for a device build                       |
 | `PATHS`           | Derivation paths, none by default                                    |
+| `PATHS_SLIP21`    | SLIP-21 derivation labels, none by default; adds the slip21 curve   |
 | `DEPENDENCIES`    | Applications this one depends on, as `<name>[:<version>]`            |
 
 The copyright year is the year of the app `HEAD` commit, or of `SOURCE_DATE_EPOCH` when set,

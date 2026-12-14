@@ -15,7 +15,7 @@ endforeach()
 macro(ledger_app)
     set(_ledger_app_icons ICON_NANOX ICON_NANOS2 ICON_STAX ICON_FLEX ICON_APEX_P ICON_APEX_M ICON_APOLLO)
     cmake_parse_arguments(_LEDGER_APP "" "NAME;AUTHOR;COPYRIGHT;VERSION_SUFFIX;VARIANT_PARAM;GLYPHS_DIR;ICON_HOME_NANO;CUSTOM_APP_FLAGS;APP_STORAGE_SIZE;${_ledger_app_icons}"
-                          "VARIANTS;PERMISSIONS;FEATURES;DISABLE;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS;DEPENDENCIES" ${ARGN})
+                          "VARIANTS;PERMISSIONS;FEATURES;DISABLE;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS;PATHS_SLIP21;DEPENDENCIES" ${ARGN})
     if(_LEDGER_APP_UNPARSED_ARGUMENTS)
         message(WARNING "ledger_app: ignored arguments: ${_LEDGER_APP_UNPARSED_ARGUMENTS}")
     endif()
@@ -90,11 +90,12 @@ macro(ledger_app)
         INCLUDE_DIRS    ${_LEDGER_APP_INCLUDE_DIRS}
         CURVES          ${_LEDGER_APP_CURVES}
         PATHS           ${_LEDGER_APP_PATHS}
+        PATHS_SLIP21    ${_LEDGER_APP_PATHS_SLIP21}
         DEPENDENCIES    ${_LEDGER_APP_DEPENDENCIES})
 endmacro()
 
 function(_ledger_app)
-    cmake_parse_arguments(ARG "" "VARIANT_PARAM" "VARIANTS;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS;DEPENDENCIES" ${ARGN})
+    cmake_parse_arguments(ARG "" "VARIANT_PARAM" "VARIANTS;EXCLUDE_SOURCES;INCLUDE_DIRS;CURVES;PATHS;PATHS_SLIP21;DEPENDENCIES" ${ARGN})
 
     file(GLOB_RECURSE _sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
     list(TRANSFORM ARG_EXCLUDE_SOURCES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
@@ -169,6 +170,9 @@ function(_ledger_app)
     endforeach()
     foreach(_path IN LISTS ARG_PATHS)
         list(APPEND _install_params --path ${_path})
+    endforeach()
+    foreach(_path IN LISTS ARG_PATHS_SLIP21)
+        list(APPEND _install_params --path_slip21 ${_path})
     endforeach()
     foreach(_dep IN LISTS ARG_DEPENDENCIES)
         list(APPEND _install_params --dep ${_dep})
