@@ -162,18 +162,24 @@ jobs:
                     if [ "$test_api_level" == "API_LEVEL := 0" ]; then
                         echo "C SDK API level is 0, master branch is tested"
                     else
-                        if [ "${{ matrix.device }}" = "nanos+" ]; then
-                            path="/opt/nanosplus-secure-sdk"
-                        elif [ "${{ matrix.device }}" = "nanox" ]; then
-                            path="/opt/nanox-secure-sdk"
-                        elif [ "${{ matrix.device }}" = "stax" ]; then
-                            path="/opt/stax-secure-sdk"
-                        elif [ "${{ matrix.device }}" = "flex" ]; then
-                            path="/opt/flex-secure-sdk"
-                        elif [ "${{ matrix.device }}" = "apex_p" ]; then
-                            path="/opt/apex-secure-sdk"
-                        else
-                            echo "unknown device"
+                        # The C SDK of the image for the device. Since ledger-app-builder
+                        # 5.9.4 the device variables share a single checkout, so the
+                        # /opt/<device>-secure-sdk directories no longer exist.
+                        case "${{ matrix.device }}" in
+                            "nanos+") path="$NANOSP_SDK" ;;
+                            nanox) path="$NANOX_SDK" ;;
+                            stax) path="$STAX_SDK" ;;
+                            flex) path="$FLEX_SDK" ;;
+                            apex_p) path="$APEX_P_SDK" ;;
+                            *)
+                                echo "unknown device"
+                                exit 1
+                                ;;
+                        esac
+                        # Without it, the API levels below never match and the build
+                        # would be skipped without failing.
+                        if [ ! -f "$path/Makefile.defines" ]; then
+                            echo "::error::No C SDK for ${{ matrix.device }} in the image (\"$path\")"
                             exit 1
                         fi
                         current_api_level=$(grep "API_LEVEL :=" "$path/Makefile.defines")
