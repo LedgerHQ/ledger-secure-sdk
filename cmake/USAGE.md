@@ -226,6 +226,7 @@ ledger_app(
     FEATURES        BLUETOOTH NBGL_QRCODE # optional
     DISABLE         STANDARD_U2F          # optional
     EXCLUDE_SOURCES src/unused.c          # optional
+    EXTRA_SOURCES   $ENV{BOLOS_SDK}/lib/x.c  # optional
     CURVES          secp256k1
     PATHS           "44'/1'"
     PATHS_SLIP21    "LEDGER-MyApp"        # optional
@@ -249,6 +250,7 @@ ledger_app(
 | `CUSTOM_APP_FLAGS`| Extra application flags, added to the computed ones                  |
 | `APP_STORAGE_SIZE`| Application storage size in bytes, with `FEATURES APP_STORAGE`       |
 | `EXCLUDE_SOURCES` | Sources left out of `app`                                            |
+| `EXTRA_SOURCES`   | Sources outside `src/` added to `app`, absolute or relative to the app root |
 | `INCLUDE_DIRS`    | Extra include directories                                            |
 | `CURVES`          | Derivation curves, required for a device build                       |
 | `PATHS`           | Derivation paths, none by default                                    |
@@ -286,7 +288,7 @@ The application flags are computed as in `Makefile.standard_app`, from `PERMISSI
 `SWAP` gives `LIBRARY`).
 
 `ledger_app()` adds the SDK, then creates the `app` static library from every `src/**/*.c` of the app, minus
-`EXCLUDE_SOURCES` (paths relative to the app root). Every `src/` directory
+`EXCLUDE_SOURCES` (paths relative to the app root), plus `EXTRA_SOURCES`. Every `src/` directory
 holding a header is an include directory, listed in `LEDGER_APP_INCLUDE_DIRS`
 afterwards; `INCLUDE_DIRS` (optional) adds others. Adding a source or header
 file re-runs the configure step. For a device build, it also creates
