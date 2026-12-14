@@ -2560,6 +2560,12 @@ static uint8_t getNbTagValuesInPage(uint8_t                           nbPairs,
         if (hasDetailsButton) {
             maxUsableHeight -= SMALL_BUTTON_HEIGHT + BUTTON_MARGIN_Y;
         }
+        else {
+            // the button is centered in the up-footer, so the last value may use the margin above
+            // it, keeping a TAG_VALUE_INTERVALE gap
+            maxUsableHeight
+                += (UP_FOOTER_BUTTON_HEIGHT - BUTTON_DIAMETER) / 2 - TAG_VALUE_INTERVALE;
+        }
         if (currentHeight > maxUsableHeight) {
             nbPairsInPage--;
         }
