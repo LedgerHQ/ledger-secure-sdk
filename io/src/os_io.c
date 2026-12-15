@@ -191,6 +191,7 @@ int os_io_init(os_io_init_t *init)
     G_io_seph_buffer_size = 0;
 #endif  // USE_OS_IO_STACK
 
+    (void) force_restart;
     return 0;
 }
 
@@ -264,13 +265,11 @@ int os_io_rx_evt(unsigned char *buffer,
                                         check_se_event,
                                         0);
     }
-    if (status < 0) {
+    if (status <= 0) {
         goto error;
     }
-    if (status > 0) {
-        length = (uint16_t) status;
-    }
 
+    length = (uint16_t) status;
     if (length > buffer_max_length) {
         status = -22;  // EINVAL
         goto error;

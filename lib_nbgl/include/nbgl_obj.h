@@ -7,11 +7,14 @@
 #ifndef NBGL_OBJ_H
 #define NBGL_OBJ_H
 
+#include "nbgl_low_level_guard.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #include "nbgl_types.h"
+#include "nbgl_obj_types.h"
 #include "nbgl_fonts.h"
 #include "nbgl_icons.h"
 #include "ux_loc.h"
@@ -32,7 +35,7 @@ extern "C" {
 #ifdef SCREEN_SIZE_WALLET
 #if defined(TARGET_STAX)
 #define KEYBOARD_KEY_HEIGHT 60
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define KEYBOARD_KEY_HEIGHT 72
 #elif defined(TARGET_APEX)
 #define KEYBOARD_KEY_HEIGHT 51
@@ -61,7 +64,7 @@ extern "C" {
 #ifdef SCREEN_SIZE_WALLET
 #if defined(TARGET_STAX)
 #define KEYPAD_KEY_HEIGHT 104
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define KEYPAD_KEY_HEIGHT 88
 #elif defined(TARGET_APEX)
 #define KEYPAD_KEY_HEIGHT 60
@@ -77,7 +80,7 @@ extern "C" {
 #if defined(TARGET_STAX)
 #define BORDER_MARGIN          24
 #define VERTICAL_BORDER_MARGIN 24
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define BORDER_MARGIN          32
 #define VERTICAL_BORDER_MARGIN 24
 #elif defined(TARGET_APEX)
@@ -88,7 +91,7 @@ extern "C" {
 // Back button header height
 #if defined(TARGET_STAX)
 #define BACK_BUTTON_HEADER_HEIGHT 88
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define BACK_BUTTON_HEADER_HEIGHT 96
 #elif defined(TARGET_APEX)
 #define BACK_BUTTON_HEADER_HEIGHT 60
@@ -114,7 +117,7 @@ extern "C" {
 #if defined(TARGET_STAX)
 #define SPINNER_WIDTH  60
 #define SPINNER_HEIGHT 44
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define SPINNER_WIDTH  64
 #define SPINNER_HEIGHT 48
 #elif defined(TARGET_APEX)
@@ -126,7 +129,7 @@ extern "C" {
 #if defined(TARGET_STAX)
 #define STEPPER_2_PAGES_WIDTH 136
 #define STEPPER_N_PAGES_WIDTH 184
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define STEPPER_2_PAGES_WIDTH 136
 #define STEPPER_N_PAGES_WIDTH 184
 #elif defined(TARGET_APEX)
@@ -138,7 +141,7 @@ extern "C" {
 #if defined(TARGET_STAX)
 #define RADIO_WIDTH  32
 #define RADIO_HEIGHT 32
-#elif defined(TARGET_FLEX)
+#elif defined(TARGET_FLEX) || defined(TARGET_APOLLO)
 #define RADIO_WIDTH  40
 #define RADIO_HEIGHT 40
 #elif defined(TARGET_APEX)
@@ -477,33 +480,6 @@ typedef struct PACKED__ nbgl_spinner_s {
 typedef void (*keyboardCallback_t)(char touchedKey);
 
 /**
- * @brief Mode in which to open/set the keyboard
- *
- */
-typedef enum {
-#ifdef HAVE_SE_TOUCH
-    MODE_LETTERS = 0,  ///< letters mode
-    MODE_DIGITS,       ///< digits and some special characters mode
-    MODE_SPECIAL       ///< extended special characters mode
-#else                  // HAVE_SE_TOUCH
-    MODE_LOWER_LETTERS,        ///< lower case letters mode
-    MODE_UPPER_LETTERS,        ///< upper case letters mode
-    MODE_DIGITS_AND_SPECIALS,  ///< digits and some special characters mode
-    MODE_NONE                  ///< no mode defined (only for Nanos)
-#endif                 // HAVE_SE_TOUCH
-} keyboardMode_t;
-
-/**
- * @brief Letters casing in which to open/set the keyboard
- *
- */
-typedef enum {
-    LOWER_CASE = 0,    ///< lower case mode
-    UPPER_CASE,        ///< upper case mode for one character
-    LOCKED_UPPER_CASE  ///< locked upper case mode
-} keyboardCase_t;
-
-/**
  * @brief struct to represent a keyboard (@ref KEYBOARD type)
  *
  */
@@ -516,8 +492,8 @@ typedef struct PACKED__ nbgl_keyboard_s {
     bool needsRefresh;  ///< if true, means that the keyboard has been redrawn and needs a refresh
     keyboardCase_t casing;  ///< keyboard casing mode (lower, upper once or upper locked)
 #else                       // SCREEN_SIZE_WALLET
-    bool    enableBackspace;   ///< if true, Backspace key is enabled
-    bool    enableValidate;    ///< if true, Validate key is enabled
+    bool    enableBackspace;  ///< if true, Backspace key is enabled
+    bool    enableValidate;   ///< if true, Validate key is enabled
     bool    obfuscated;
     uint8_t selectedCharIndex;
 #endif                      // SCREEN_SIZE_WALLET

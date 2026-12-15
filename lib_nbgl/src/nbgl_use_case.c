@@ -192,7 +192,8 @@ typedef struct {
 
 typedef enum {
     USE_CASE_GENERIC = 0,
-    USE_CASE_SPINNER
+    USE_CASE_SPINNER,
+    USE_CASE_IDLE  // Home page (or empty page with NBGL_NO_HOME): Info & Settings can be shown
 } GenericContextType_t;
 
 typedef struct {
@@ -406,9 +407,13 @@ static uint8_t  getNbTagValuesInDetailsPage(uint8_t                           nb
 static void modalLayoutTouchCallback(int token, uint8_t index);
 static void displaySkipWarning(void);
 
+#ifdef NBGL_NO_HOME
+static void bundleNavStartIdle(void);
+#else   // NBGL_NO_HOME
 static void bundleNavStartHome(void);
-static void bundleNavStartSettingsAtPage(uint8_t initSettingPage);
 static void bundleNavStartSettings(void);
+#endif  // NBGL_NO_HOME
+static void bundleNavStartSettingsAtPage(uint8_t initSettingPage);
 
 static void           bundleNavReviewStreamingChoice(bool confirm);
 static nbgl_layout_t *displayModalDetails(const nbgl_warningDetails_t *details, uint8_t token);
@@ -2921,6 +2926,7 @@ static void prepareAddressConfirmationPages(const char                       *ad
     }
 }
 
+#ifndef NBGL_NO_HOME
 static void bundleNavStartHome(void)
 {
     nbgl_homeAndSettingsContext_t *context = &bundleNavContext.homeAndSettings;
@@ -2932,7 +2938,27 @@ static void bundleNavStartHome(void)
                    &context->homeAction,
                    bundleNavStartSettings,
                    context->quitCallback);
+    genericContext.type = USE_CASE_IDLE;
 }
+
+static void bundleNavStartSettings(void)
+{
+    bundleNavStartSettingsAtPage(0);
+}
+#else   // NBGL_NO_HOME
+// No Home page: the app draws an empty page and waits for APDUs
+static void bundleNavStartIdle(void)
+{
+    nbgl_layoutDescription_t layoutDescription = {0};
+
+    reset_callbacks_and_context();
+    genericContext.type = USE_CASE_IDLE;
+
+    genericContext.backgroundLayout = nbgl_layoutGet(&layoutDescription);
+    nbgl_layoutDraw(genericContext.backgroundLayout);
+    nbgl_refreshSpecial(FULL_COLOR_PARTIAL_REFRESH);
+}
+#endif  // NBGL_NO_HOME
 
 static void bundleNavStartSettingsAtPage(uint8_t initSettingPage)
 {
@@ -2942,12 +2968,11 @@ static void bundleNavStartSettingsAtPage(uint8_t initSettingPage)
                                 initSettingPage,
                                 context->settingContents,
                                 context->infosList,
+#ifdef NBGL_NO_HOME
+                                bundleNavStartIdle);
+#else   // NBGL_NO_HOME
                                 bundleNavStartHome);
-}
-
-static void bundleNavStartSettings(void)
-{
-    bundleNavStartSettingsAtPage(0);
+#endif  // NBGL_NO_HOME
 }
 
 static void bundleNavReviewConfirmRejection(void)
@@ -4114,6 +4139,11 @@ void nbgl_useCaseGenericConfiguration(const char                   *title,
  * @param action if not NULL, info used for an action button (on top of "Quit
  * App" button/footer)
  * @param quitCallback callback called when quit button is touched
+ *
+ * @note With NBGL_NO_HOME (Apollo), there is no Home page: an empty page is displayed instead,
+ * and the given content is memorized for @ref nbgl_useCaseShowInfoAndSettings. If
+ * initSettingPage is not INIT_HOME_PAGE, the corresponding setting page is still displayed (to
+ * come back to settings after a setting confirmation), and quitting it leads to the empty page.
  */
 void nbgl_useCaseHomeAndSettings(
     const char                *appName,
@@ -4147,8 +4177,35 @@ void nbgl_useCaseHomeAndSettings(
         bundleNavStartSettingsAtPage(initSettingPage);
     }
     else {
+#ifdef NBGL_NO_HOME
+        // no Home page: the content is kept for the Info & Settings request
+        bundleNavStartIdle();
+#else   // NBGL_NO_HOME
         bundleNavStartHome();
+#endif  // NBGL_NO_HOME
     }
+}
+
+/**
+ * @brief Displays the Info & Settings pages of the app, with the content given to the last
+ * @ref nbgl_useCaseHomeAndSettings call. Quitting them leads back to the Home page (or to the
+ * empty page with NBGL_NO_HOME).
+ * @note Only possible when the app is idle (Home page, or empty page with NBGL_NO_HOME,
+ * displayed), so that no other flow (review, status, modal...) is interrupted.
+ *
+ * @param initPage page to start with (0 for the first setting page)
+ * @return true if displayed, false if the app is not idle or has neither settings nor infos
+ */
+bool nbgl_useCaseShowInfoAndSettings(uint8_t initPage)
+{
+    if ((genericContext.type != USE_CASE_IDLE) || (modalPageContext != NULL)
+        || (bundleNavContext.homeAndSettings.appName == NULL)
+        || ((bundleNavContext.homeAndSettings.settingContents == NULL)
+            && (bundleNavContext.homeAndSettings.infosList == NULL))) {
+        return false;
+    }
+    bundleNavStartSettingsAtPage(initPage);
+    return true;
 }
 
 /**

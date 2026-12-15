@@ -96,7 +96,7 @@ jobs:
             cmake --preset nanox
             cmake --build --preset nanox -j
           else
-            make clean
+            make clean TARGET=nanox BOLOS_SDK=$GITHUB_WORKSPACE/sdk
             make TARGET=nanox BOLOS_SDK=$GITHUB_WORKSPACE/sdk
           fi
       - name: Build App for Nano S+
@@ -110,7 +110,7 @@ jobs:
             cmake --preset nanos2
             cmake --build --preset nanos2 -j
           else
-            make clean
+            make clean TARGET=nanos2 BOLOS_SDK=$GITHUB_WORKSPACE/sdk
             make TARGET=nanos2 BOLOS_SDK=$GITHUB_WORKSPACE/sdk
           fi
       - name: Build App for Stax
@@ -124,7 +124,7 @@ jobs:
             cmake --preset stax
             cmake --build --preset stax -j
           else
-            make clean
+            make clean TARGET=stax BOLOS_SDK=$GITHUB_WORKSPACE/sdk
             make TARGET=stax BOLOS_SDK=$GITHUB_WORKSPACE/sdk
           fi
       - name: Build App for Flex
@@ -138,7 +138,7 @@ jobs:
             cmake --preset flex
             cmake --build --preset flex -j
           else
-            make clean
+            make clean TARGET=flex BOLOS_SDK=$GITHUB_WORKSPACE/sdk
             make TARGET=flex BOLOS_SDK=$GITHUB_WORKSPACE/sdk
           fi
       - name: Build App for Apex+
@@ -152,6 +152,6 @@ jobs:
             cmake --preset apex_p
             cmake --build --preset apex_p -j
           else
-            make clean
+            make clean TARGET=apex_p BOLOS_SDK=$GITHUB_WORKSPACE/sdk
             make TARGET=apex_p BOLOS_SDK=$GITHUB_WORKSPACE/sdk
           fi
