@@ -1,0 +1,30 @@
+name: Check PR description
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [master]
+
+permissions: {}
+
+jobs:
+  cherry_pick_section:
+    name: "Auto cherry-pick section"
+    runs-on: ubuntu-latest
+    if: ${{ !startsWith(github.head_ref, 'auto_update_') }}
+    steps:
+      - name: Check section and checkbox
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          body=$(printf '%s\n' "$PR_BODY" | tr -d '\r')
+          # Same line format as pr_check.py, checked or not
+          if ! grep -qE '^##[[:space:]]+Auto cherry-pick in API_LEVEL[[:space:]]*$' <<< "$body"; then
+            echo "::error::Missing '## Auto cherry-pick in API_LEVEL' section, restore it from the PR template."
+            exit 1
+          fi
+          if ! grep -qE '^\[[[:space:]]*[xX]?[[:space:]]*\][[:space:]]*TARGET_API_LEVEL:[[:space:]]*API_LEVEL_[0-9]+' <<< "$body"; then
+            echo "::error::Missing '[ ] TARGET_API_LEVEL: API_LEVEL_XX' checkbox, restore it from the PR template."
+            exit 1
+          fi
+          echo "Auto cherry-pick section found."
