@@ -79,6 +79,24 @@ it is set to '\0'.
 void swap_handle_get_printable_amount(get_printable_amount_parameters_t *params);
 // --8<-- [end:swap_handle_get_printable_amount]
 
+/*
+--8<-- [start:swap_handle_format_amount_brief]
+This handle is called when the Exchange application wants to format for
+display an amount + ticker into a caller-sized buffer.
+
+On success, the formatted string is written into params->formatted_amount
+and params->status is set to SWAP_FORMAT_OK. On failure, params->formatted_amount
+is cleared and params->status is set to an error status (e.g. SWAP_FORMAT_ERROR,
+SWAP_FORMAT_BUFFER_TOO_SMALL, SWAP_FORMAT_INVALID_CONFIG, or SWAP_FORMAT_INVALID_AMOUNT).
+--8<-- [end:swap_handle_format_amount_brief]
+*/
+
+// --8<-- [start:swap_handle_format_amount]
+// Optional callback with a weak no-op default in lib_standard_app that leaves
+// params->status set to SWAP_FORMAT_UNSUPPORTED when not implemented.
+void swap_handle_format_amount(format_amount_parameters_t *params);
+// --8<-- [end:swap_handle_format_amount]
+
 // --8<-- [start:swap_copy_transaction_parameters]
 /* This handle is called when the user has validated on screen the transaction
  * proposal sent by the partner and started the FROM Coin application to sign

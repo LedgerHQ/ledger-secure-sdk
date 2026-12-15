@@ -103,6 +103,13 @@ WEAK void standalone_app_main(void)
 }
 
 #ifdef HAVE_SWAP
+// Intentionally a no-op: apps that do not override this leave params->status
+// at SWAP_FORMAT_UNSUPPORTED so the caller knows FORMAT_AMOUNT is not implemented.
+WEAK void swap_handle_format_amount(format_amount_parameters_t *params)
+{
+    (void) params;
+}
+
 // --8<-- [start:library_app_main]
 /* This function is called by the main() function if this application was started by Exchange
  * through an os_lib_call() as opposed to being started from the Dashboard.
@@ -144,6 +151,9 @@ WEAK void library_app_main(libargs_t *args)
                     break;
                 case GET_PRINTABLE_AMOUNT:
                     swap_handle_get_printable_amount(args->get_printable_amount);
+                    break;
+                case FORMAT_AMOUNT:
+                    swap_handle_format_amount(args->format_amount);
                     break;
                 default:
                     break;

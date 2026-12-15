@@ -36,9 +36,10 @@ void app_main(void);
  │                                                                                    │
  │  arg0 == 0 → standalone_app_main() → common_app_init() → app_main()                │
  │  arg0 != 0 → library_app_main()  [HAVE_SWAP]                                       │
- │               ├─ SIGN_TRANSACTION    → swap_copy_transaction_parameters()          │
- │               ├─ CHECK_ADDRESS       → swap_handle_check_address()                 │
- │               └─ GET_PRINTABLE_AMOUNT → swap_handle_get_printable_amount()         │
+ │               ├─ SIGN_TRANSACTION     → swap_copy_transaction_parameters()         │
+ │               ├─ CHECK_ADDRESS        → swap_handle_check_address()                │
+ │               ├─ GET_PRINTABLE_AMOUNT → swap_handle_get_printable_amount()         │
+ │               └─ FORMAT_AMOUNT        → swap_handle_format_amount()                │
  └──────────────────────────────────────────────────┬─────────────────────────────────┘
                                                     │
  ┌──────────────────────────────────────────────────▼─────────────────────────────────┐
@@ -73,14 +74,14 @@ void app_main(void);
                                               │  │  Coin app callbacks:         │  │    │  │  LOW-LEVEL R/W  (internal)          │  │
                                               │  │    check_address()           │  │    │  │  read.h/.c · write.h/.c             │  │
                                               │  │    get_printable_amount()    │  │    │  │  read/write_u16/u32/u64_be/le()     │  │
-                                              │  │    copy_tx_params()          │  │    │  │  (bounds-unchecked, internal)       │  │
-                                              │  │  Helpers:                    │  │    │  └─────────────────────────────────────┘  │
-                                              │  │    swap_str_to_u64()         │  │    │                                           │
-                                              │  │    swap_parse_config()       │  │    │  ┌─────────────────────────────────────┐  │
-                                              │  │    send_swap_error_*()       │  │    │  │  BIP32  bip32.h/.c                  │  │
-                                              │  └──────────────────────────────┘  │    │  │  path_bip32_t { len, path[10] }     │  │
-                                              └────────────────────────────────────┘    │  │  bip32_path_read()                  │  │
-                                                                                        │  │  bip32_path_format[_simple]()       │  │
+                                              │  │    format_amount()  [WEAK]   │  │    │  │  (bounds-unchecked, internal)       │  │
+                                              │  │    copy_tx_params()          │  │    │  └─────────────────────────────────────┘  │
+                                              │  │  Helpers:                    │  │    │                                           │
+                                              │  │    swap_str_to_u64()         │  │    │  ┌─────────────────────────────────────┐  │
+                                              │  │    swap_parse_config()       │  │    │  │  BIP32  bip32.h/.c                  │  │
+                                              │  │    send_swap_error_*()       │  │    │  │  path_bip32_t { len, path[10] }     │  │
+                                              │  └──────────────────────────────┘  │    │  │  bip32_path_read()                  │  │
+                                              └────────────────────────────────────┘    │  │  bip32_path_format[_simple]()       │  │
                                                                                         │  └─────────────────────────────────────┘  │
                                                                                         │                                           │
                                                                                         │  ┌─────────────────────────────────────┐  │
@@ -132,7 +133,7 @@ the launch mode:
   Calls `standalone_app_main()` → `common_app_init()` → `app_main()`.
 
 - <b>Exchange library</b> (`arg0 != 0`, requires `HAVE_SWAP`):<br>
-  Calls `library_app_main()` which dispatches `SIGN_TRANSACTION`, `CHECK_ADDRESS`, or `GET_PRINTABLE_AMOUNT` to the coin-application callbacks.
+  Calls `library_app_main()` which dispatches `SIGN_TRANSACTION`, `CHECK_ADDRESS`, `GET_PRINTABLE_AMOUNT` (deprecated), or `FORMAT_AMOUNT` to the coin-application callbacks.
 
 | Function | Description |
 |---|---|
@@ -454,24 +455,31 @@ Requires (in the application `Makefile`):
 @endcode
 
 Integrates with the Ledger Exchange application for atomic cross-currency swaps.
-When launched in library mode, `main()` dispatches one of three commands:
+When launched in library mode, `main()` dispatches one of four commands:
 
 | Command constant | Value | Description |
 |---|---|---|
 | `CHECK_ADDRESS` | 3 | Verify an address belongs to this device. |
-| `GET_PRINTABLE_AMOUNT` | 4 | Format an amount for on-screen display. |
+| `GET_PRINTABLE_AMOUNT` | 4 | **Deprecated** in favor of `FORMAT_AMOUNT`. Format an amount for on-screen display. |
+| `FORMAT_AMOUNT` | 5 | Format an amount into a caller-sized buffer with explicit `swap_amount_type_t` and `swap_format_status_t`. |
 | `SIGN_TRANSACTION` | 2 | Sign the swap output transaction. |
 
 @subsection standard_app_swap_callbacks Coin application callbacks
 
-The coin application <b>must</b> implement these three functions:
+The coin application <b>must</b> implement these three functions, and may override
+`swap_handle_format_amount()` (declared `WEAK` with a no-op default leaving
+`params->status == SWAP_FORMAT_UNSUPPORTED` when not implemented):
 
 @code{.c}
 // Set params->result to 1 if address belongs to this device, 0 otherwise.
 void swap_handle_check_address(check_address_parameters_t *params);
 
-// Fill params->printable_amount with the formatted amount string.
+// Fill params->printable_amount with the formatted amount string (deprecated).
 void swap_handle_get_printable_amount(get_printable_amount_parameters_t *params);
+
+// Optional [WEAK]: fill params->formatted_amount (up to params->formatted_amount_size)
+// and set params->status to SWAP_FORMAT_OK or a SWAP_FORMAT_* error status.
+void swap_handle_format_amount(format_amount_parameters_t *params);
 
 // Save Exchange-validated transaction parameters for later signing verification.
 // Called before BSS is reset — parameters must be heap-allocated.
