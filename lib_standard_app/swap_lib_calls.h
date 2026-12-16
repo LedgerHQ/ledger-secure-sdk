@@ -11,15 +11,17 @@ function.
 --8<-- [end:swap_lib_calls_intro]
 */
 
-#include "stdbool.h"
-#include "stdint.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 // The os_lib_calls commands that can be called by the Exchange application.
 // They are handled by the lib_standard_app main() function.
 #define RUN_APPLICATION      1
 #define SIGN_TRANSACTION     2
 #define CHECK_ADDRESS        3
-#define GET_PRINTABLE_AMOUNT 4
+#define GET_PRINTABLE_AMOUNT 4  // deprecated in favor of FORMAT_AMOUNT
+#define FORMAT_AMOUNT        5
 
 /*
  * Amounts are stored as bytes, with a max size of 16 (see protobuf
@@ -80,6 +82,56 @@ typedef struct get_printable_amount_parameters_s {
 } get_printable_amount_parameters_t;
 // --8<-- [end:get_printable_amount_parameters_t]
 
+// Role of the amount being formatted by swap_handle_format_amount
+// --8<-- [start:swap_amount_type_t]
+typedef enum swap_amount_type_e {
+    SWAP_AMOUNT_SEND    = 0,
+    SWAP_AMOUNT_RECEIVE = 1,
+    SWAP_AMOUNT_FEE     = 2,
+} swap_amount_type_t;
+// --8<-- [end:swap_amount_type_t]
+
+// Status reported by swap_handle_format_amount
+// --8<-- [start:swap_format_status_t]
+typedef enum swap_format_status_e {
+    SWAP_FORMAT_UNSUPPORTED      = 0,
+    SWAP_FORMAT_OK               = 1,
+    SWAP_FORMAT_ERROR            = 2,
+    SWAP_FORMAT_BUFFER_TOO_SMALL = 3,
+    SWAP_FORMAT_INVALID_CONFIG   = 4,
+    SWAP_FORMAT_INVALID_AMOUNT   = 5,
+} swap_format_status_t;
+// --8<-- [end:swap_format_status_t]
+
+// Structure parameter used by swap_handle_format_amount
+// --8<-- [start:format_amount_parameters_t]
+typedef struct format_amount_parameters_s {
+    // INPUTS //
+    // Additional data when dealing with tokens
+    // Content is coin application specific
+    const uint8_t *coin_configuration;
+    size_t         coin_configuration_length;
+
+    // Raw amount in big number format
+    const uint8_t *amount;
+    size_t         amount_length;
+
+    // OUTPUT //
+    // Caller-owned buffer for the formatted string output.
+    char  *formatted_amount;
+    size_t formatted_amount_size;
+
+    // INPUT //
+    // swap_amount_type_t: role of the amount being formatted (SEND, RECEIVE, or FEE).
+    uint8_t amount_type;
+
+    // OUTPUT //
+    // swap_format_status_t: initialized to SWAP_FORMAT_UNSUPPORTED (0) by the caller,
+    // set to SWAP_FORMAT_OK (1) on success or a SWAP_FORMAT_* error status on failure.
+    uint8_t status;
+} format_amount_parameters_t;
+// --8<-- [end:format_amount_parameters_t]
+
 // Structure parameter used by swap_copy_transaction_parameters
 // --8<-- [start:create_transaction_parameters_t]
 typedef struct create_transaction_parameters_s {
@@ -124,6 +176,7 @@ typedef struct libargs_s {
         check_address_parameters_t        *check_address;
         create_transaction_parameters_t   *create_transaction;
         get_printable_amount_parameters_t *get_printable_amount;
+        format_amount_parameters_t        *format_amount;
     };
 } libargs_t;
 // --8<-- [end:libargs_t]
