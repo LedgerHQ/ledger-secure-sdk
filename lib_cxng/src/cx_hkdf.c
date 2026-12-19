@@ -55,6 +55,14 @@ void cx_hkdf_expand(const cx_md_t        hash_id,
     hash_info = cx_hash_get_info(hash_id);
     md_len    = hash_info->output_size;
 
+    // RFC 5869 section 2.3: the output length L must not exceed 255 * HashLen.
+    // The block counter 'i' is a single octet; for okm_len > 255 * md_len it
+    // wraps from 255 back to 0, and the output position okm + (i - 1) * md_len
+    // then underflows to okm - md_len, writing md_len bytes before okm.
+    if (okm_len > 255 * md_len) {
+        return;
+    }
+
     hmac_ctx = &G_cx.hmac;
 
     for (i = 1; okm_len > 0; i++) {
